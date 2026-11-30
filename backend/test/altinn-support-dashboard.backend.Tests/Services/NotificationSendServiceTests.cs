@@ -19,6 +19,9 @@ public class NotificationSendServiceTests
         _clientMock
             .Setup(c => c.SendInstantEmail(It.IsAny<InstantEmailOrderRequest>(), It.IsAny<string>()))
             .ReturnsAsync(new NotificationSendResponse());
+        _clientMock
+            .Setup(c => c.SendInstantSms(It.IsAny<InstantSmsOrderRequest>(), It.IsAny<string>()))
+            .ReturnsAsync(new NotificationSendResponse());
 
         _service = new NotificationSendService(_clientMock.Object);
     }
@@ -126,6 +129,79 @@ public class NotificationSendServiceTests
             .ReturnsAsync(expected);
 
         var result = await _service.SendTestEmail(new NotificationSendRequest { EmailAddress = "test@example.com" }, EnvironmentName, IdempotencyId, SendersReference);
+
+        Assert.Same(expected, result);
+    }
+
+    [Theory]
+    [InlineData("99999999", "+4799999999")]
+    [InlineData("999 99 999", "+4799999999")]
+    [InlineData("4799999999", "+4799999999")]
+    [InlineData("+4799999999", "+4799999999")]
+    [InlineData("004799999999", "+4799999999")]
+    [InlineData("  +47 999 99 999  ", "+4799999999")]
+    [InlineData("+46701234567", "+46701234567")]
+    [InlineData("0046701234567", "+46701234567")]
+    public async Task SendTestSms_NormalizesPhoneNumberToInternationalFormat(string input, string expected)
+    {
+        await _service.SendTestSms(new NotificationSendSmsRequest { PhoneNumber = input }, EnvironmentName, IdempotencyId, SendersReference);
+
+        _clientMock.Verify(c => c.SendInstantSms(
+            It.Is<InstantSmsOrderRequest>(o => o.RecipientSms.PhoneNumber == expected),
+            EnvironmentName),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("1234567")]
+    [InlineData("abcdefgh")]
+    [InlineData("9999-9999")]
+    [InlineData("+1234567890123456")]
+    public async Task SendTestSms_WithInvalidPhoneNumber_ThrowsBadRequest(string phoneNumber)
+    {
+        var request = new NotificationSendSmsRequest { PhoneNumber = phoneNumber };
+
+        await Assert.ThrowsAsync<BadRequestException>(() => _service.SendTestSms(request, EnvironmentName, IdempotencyId, SendersReference));
+
+        _clientMock.Verify(c => c.SendInstantSms(It.IsAny<InstantSmsOrderRequest>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SendTestSms_AlwaysUsesFixedSenderAndBody()
+    {
+        await _service.SendTestSms(new NotificationSendSmsRequest { PhoneNumber = "99999999" }, EnvironmentName, IdempotencyId, SendersReference);
+
+        _clientMock.Verify(c => c.SendInstantSms(
+            It.Is<InstantSmsOrderRequest>(o =>
+                o.RecipientSms.SmsSettings.Sender == "Altinn" &&
+                o.RecipientSms.SmsSettings.Body.StartsWith("Dette er en varslingstest fra Altinn") &&
+                o.RecipientSms.SmsSettings.Body.Contains("Denne meldingen kan ikke besvares")),
+            EnvironmentName),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task SendTestSms_UsesIdempotencyIdAndSendersReferenceFromCaller()
+    {
+        await _service.SendTestSms(new NotificationSendSmsRequest { PhoneNumber = "99999999" }, EnvironmentName, IdempotencyId, "asd-test-123");
+
+        _clientMock.Verify(c => c.SendInstantSms(
+            It.Is<InstantSmsOrderRequest>(o => o.IdempotencyId == IdempotencyId && o.SendersReference == "asd-test-123"),
+            EnvironmentName),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task SendTestSms_ReturnsClientResponse()
+    {
+        var expected = new NotificationSendResponse { ResponseBody = "body" };
+        _clientMock
+            .Setup(c => c.SendInstantSms(It.IsAny<InstantSmsOrderRequest>(), EnvironmentName))
+            .ReturnsAsync(expected);
+
+        var result = await _service.SendTestSms(new NotificationSendSmsRequest { PhoneNumber = "99999999" }, EnvironmentName, IdempotencyId, SendersReference);
 
         Assert.Same(expected, result);
     }

@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using altinn_support_dashboard.Server.Models;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 using Models.notifications;
 
 public class NotificationSendClient : INotificationSendClient
@@ -56,13 +55,14 @@ public class NotificationSendClient : INotificationSendClient
 
         var responseHeaders = response.Headers
             .Where(h => !ExcludedHeaders.Contains(h.Key, StringComparer.OrdinalIgnoreCase))
-            .Select(h => $"{h.Key}: {string.Join(", ",h.Value )}");
+            .Select(h => $"{h.Key}: {string.Join(", ", h.Value)}");
 
         var result = new NotificationSendResponse
         {
             StatusCode = response.StatusCode,
             ResponseBody = responseBody,
             ResponseHeader = string.Join("\r\n", responseHeaders),
+            RequestHeader = "Content-Type: application/json",
             RequestBody = requestBody
         };
 

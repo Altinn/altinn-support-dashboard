@@ -363,5 +363,169 @@ namespace altinn_support_dashboard.backend.Tests.Controllers
 
             Assert.Equal(RateLimitPolicies.NotificationSend, attribute.PolicyName);
         }
+
+        // SMS
+
+        private List<(string IdempotencyId, string SendersReference)> CaptureSmsServiceCalls(NotificationSendResponse? response = null)
+        {
+            var calls = new List<(string, string)>();
+            _serviceMock
+                .Setup(s => s.SendTestSms(It.IsAny<NotificationSendSmsRequest>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .Callback<NotificationSendSmsRequest, string, string, string>((_, _, id, reference) => calls.Add((id, reference)))
+                .ReturnsAsync(response ?? new NotificationSendResponse());
+            return calls;
+        }
+
+        private void SetupSmsServiceThrows(Exception exception)
+        {
+            _serviceMock
+                .Setup(s => s.SendTestSms(It.IsAny<NotificationSendSmsRequest>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ThrowsAsync(exception);
+        }
+
+        [Fact]
+        public async Task SendTestSms_ReturnsOk_WithServiceResult()
+        {
+            var request = new NotificationSendSmsRequest { PhoneNumber = "99999999" };
+            var response = new NotificationSendResponse { ResponseBody = "ok" };
+            _serviceMock
+                .Setup(s => s.SendTestSms(request, EnvironmentName, It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(response);
+
+            var result = await _controller.SendTestSms(EnvironmentName, request);
+
+            var okResult = Assert.IsType<OkObjectResult>(result);
+            Assert.Same(response, okResult.Value);
+            _serviceMock.Verify(s => s.SendTestEmail(It.IsAny<NotificationSendRequest>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task SendTestSms_WithIdempotencyId_PassesItToService_AndUsesItInSendersReference()
+        {
+            var calls = CaptureSmsServiceCalls();
+
+            await _controller.SendTestSms(EnvironmentName, new NotificationSendSmsRequest
+            {
+                PhoneNumber = "99999999",
+                IdempotencyId = IdempotencyId
+            });
+
+            var call = Assert.Single(calls);
+            Assert.Equal(IdempotencyId, call.IdempotencyId);
+            Assert.Equal($"asd-test-{IdempotencyId}", call.SendersReference);
+        }
+
+        [Fact]
+        public async Task SendTestSms_WithInvalidIdempotencyId_ThrowsBadRequest_AndDoesNotSend()
+        {
+            CaptureSmsServiceCalls();
+
+            await Assert.ThrowsAsync<BadRequestException>(() =>
+                _controller.SendTestSms(EnvironmentName, new NotificationSendSmsRequest
+                {
+                    PhoneNumber = "99999999",
+                    IdempotencyId = "not-a-guid"
+                }));
+
+            _serviceMock.Verify(s => s.SendTestSms(It.IsAny<NotificationSendSmsRequest>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task SendTestSms_OnSuccess_TracksTestSms_WithoutPhoneNumber()
+        {
+            var orderId = Guid.NewGuid();
+            var shipmentId = Guid.NewGuid();
+            CaptureSmsServiceCalls(new NotificationSendResponse
+            {
+                StatusCode = HttpStatusCode.Created,
+                Result = new InstantOrderResult
+                {
+                    NotificationOrderId = orderId,
+                    Notification = new InstantNotificationShipment { ShipmentId = shipmentId }
+                }
+            });
+
+            await _controller.SendTestSms(EnvironmentName, new NotificationSendSmsRequest { PhoneNumber = "99999999" });
+
+            _telemetryServiceMock.Verify(t => t.TrackSend(
+                "notifications",
+                "testSms",
+                UserId,
+                EnvironmentName,
+                It.Is<IDictionary<string, string>?>(d =>
+                    d != null &&
+                    d.ContainsKey("sendersReference") &&
+                    !d.Values.Any(v => v.Contains("99999999")) &&
+                    d["statusCode"] == "201" &&
+                    d["success"] == "True" &&
+                    d["notificationOrderId"] == orderId.ToString() &&
+                    d["shipmentId"] == shipmentId.ToString())),
+                Times.Once);
+            _telemetryServiceMock.Verify(t => t.TrackSend(
+                It.IsAny<string>(), "testEmail", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IDictionary<string, string>?>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task SendTestSms_WhenServiceThrowsBadRequest_Propagates_AndTracksFailureWithReason()
+        {
+            SetupSmsServiceThrows(new BadRequestException("Not a valid phone number"));
+
+            await Assert.ThrowsAsync<BadRequestException>(() =>
+                _controller.SendTestSms(EnvironmentName, new NotificationSendSmsRequest { PhoneNumber = "123" }));
+
+            _telemetryServiceMock.Verify(t => t.TrackSend(
+                "notifications",
+                "testSms",
+                UserId,
+                EnvironmentName,
+                It.Is<IDictionary<string, string>?>(d =>
+                    d != null &&
+                    d["success"] == "False" &&
+                    d["errorType"] == nameof(BadRequestException) &&
+                    d["reason"] == "Not a valid phone number")),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task SendTestSms_OnTimeout_Returns504WithSmsRetryMessage_AndTracksOutcomeUnknown()
+        {
+            SetupSmsServiceThrows(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout"));
+
+            var result = await _controller.SendTestSms(EnvironmentName, new NotificationSendSmsRequest
+            {
+                PhoneNumber = "99999999",
+                IdempotencyId = IdempotencyId
+            });
+
+            var objectResult = Assert.IsType<ObjectResult>(result);
+            Assert.Equal(StatusCodes.Status504GatewayTimeout, objectResult.StatusCode);
+            Assert.Contains("SMS-en", GetMessage(objectResult));
+            Assert.Contains("trygt å prøve igjen", GetMessage(objectResult));
+
+            _telemetryServiceMock.Verify(t => t.TrackSend(
+                "notifications",
+                "testSms",
+                UserId,
+                EnvironmentName,
+                It.Is<IDictionary<string, string>?>(d =>
+                    d != null &&
+                    d["sendersReference"] == $"asd-test-{IdempotencyId}" &&
+                    d["success"] == "False" &&
+                    d["outcomeUnknown"] == "True")),
+                Times.Once);
+        }
+
+        [Fact]
+        public void SendTestSms_HasNotificationSendRateLimitPolicy()
+        {
+            var attribute = typeof(NotificationSendController)
+                .GetMethod(nameof(NotificationSendController.SendTestSms))!
+                .GetCustomAttributes(typeof(EnableRateLimitingAttribute), false)
+                .Cast<EnableRateLimitingAttribute>()
+                .Single();
+
+            Assert.Equal(RateLimitPolicies.NotificationSend, attribute.PolicyName);
+        }
     }
 }

@@ -37,7 +37,7 @@ public class NotificationSendController : ControllerBase
 
     [HttpPost("sms")]
     [EnableRateLimiting(RateLimitPolicies.NotificationSend)]
-    public Task<IActionResult> SendTestSms([FromRoute] string environmentName, [FromBody] NotificationSendSmsRequst request) =>
+    public Task<IActionResult> SendTestSms([FromRoute] string environmentName, [FromBody] NotificationSendSmsRequest request) =>
         SendTest(environmentName, request.IdempotencyId, "testSms", "SMS-en",
             (idempotencyId, sendersReference) => _service.SendTestSms(request, environmentName, idempotencyId, sendersReference));
 

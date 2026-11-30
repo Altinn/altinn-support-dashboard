@@ -6,7 +6,7 @@ public class NotificationSendService : INotificationSendService
 {
     private const string DefaultSubject = "Varslingstest Altinn";
     private const string DefaultBody = "Dette er en varslingstest fra Altinn.\nDenne meldingen kan ikke besvares.";
-    private const string DefaultSender = "Altinn";
+    private const string DefaultSmsSender = "Altinn";
 
     private readonly INotificationSendClient _client;
 
@@ -41,7 +41,7 @@ public class NotificationSendService : INotificationSendService
         return await _client.SendInstantEmail(order, environmentName);
     }
 
-    public async Task<NotificationSendResponse> SendTestSms(NotificationSendSmsRequst request, string environmentName, string idempotencyId, string sendersReference)
+    public async Task<NotificationSendResponse> SendTestSms(NotificationSendSmsRequest request, string environmentName, string idempotencyId, string sendersReference)
     {
         var phoneNumber = ToInternationalPhoneNumber(request.PhoneNumber ?? "")
             ?? throw new BadRequestException("Not a valid phone number");
@@ -73,7 +73,7 @@ public class NotificationSendService : INotificationSendService
         {
             number = "+47" + number;
         }
-        else if (Regex.IsMatch(number, @"^47\d\d{8}$")) 
+        else if (Regex.IsMatch(number, @"^47\d{8}$"))
         {
             number = "+" + number;
         }

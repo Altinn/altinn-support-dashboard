@@ -78,7 +78,7 @@ public class NotificationProblem
 }
 
 // From frontend
-public class NotificationSendSmsRequst
+public class NotificationSendSmsRequest
 {
     public string PhoneNumber { get; set; } = "";
     public string? IdempotencyId { get; set; }
