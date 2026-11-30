@@ -2,9 +2,14 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event/dist/cjs/setup/index.js";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import NotificationSendSummary from "../../src/components/NotificationSend/NotificationSendSummary";
 import { NotificationSendResponse } from "../../src/models/notificationSendModels";
+
+// The shipment ID is a router link, so the summary needs a router
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 const baseResponse: NotificationSendResponse = {
   responseBody: "",
@@ -35,6 +40,59 @@ describe("NotificationSendSummary", () => {
     expect(screen.getByText("order-123")).toBeInTheDocument();
     expect(screen.getByText("shipment-456")).toBeInTheDocument();
     expect(screen.getByText(/ref-789/)).toBeInTheDocument();
+  });
+
+  it("should link the shipment ID to the shipment search with the ID as navigation state", async () => {
+    const NotificationSearchProbe = () => {
+      const location = useLocation();
+      return <p>search state: {JSON.stringify(location.state)}</p>;
+    };
+
+    rtlRender(
+      <MemoryRouter initialEntries={["/notification-send"]}>
+        <Routes>
+          <Route
+            path="/notification-send"
+            element={
+              <NotificationSendSummary
+                response={{
+                  ...baseResponse,
+                  result: {
+                    notificationOrderId: "order-123",
+                    notification: { shipmentId: "shipment-456" },
+                  },
+                }}
+              />
+            }
+          />
+          <Route path="/notification" element={<NotificationSearchProbe />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const link = screen.getByRole("link", { name: "shipment-456" });
+    expect(link).toHaveAttribute("href", "/notification");
+
+    await userEvent.click(link);
+
+    expect(
+      screen.getByText('search state: {"shipmentId":"shipment-456"}')
+    ).toBeInTheDocument();
+  });
+
+  it("should use the given success title", () => {
+    render(
+      <NotificationSendSummary
+        response={{
+          ...baseResponse,
+          result: { notificationOrderId: "order-123" },
+        }}
+        successTitle="SMS bestilt"
+      />
+    );
+
+    expect(screen.getByText("SMS bestilt")).toBeInTheDocument();
+    expect(screen.queryByText("E-post bestilt")).not.toBeInTheDocument();
   });
 
   it("should not render shipment when notification is missing", () => {

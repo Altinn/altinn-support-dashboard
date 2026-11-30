@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { useSendTestEmail } from "../hooks/hooks";
+import { useSendTestEmail, useSendTestSms } from "../hooks/hooks";
 import { useAppStore } from "../stores/Appstore";
 import { NotificationSendResponse } from "../models/notificationSendModels";
-import { Alert, Button, Heading, Paragraph } from "@digdir/designsystemet-react";
+import { Alert, Button, Heading, Paragraph, ToggleGroup } from "@digdir/designsystemet-react";
 import { TestFlaskIcon } from "@navikt/aksel-icons";
 import MessageInputField from "../components/Correspondence/MessageInputField";
 import ResponseStatusCode from "../components/Correspondence/ResponseStatusCode";
@@ -10,67 +10,119 @@ import NotificationSendSummary from "../components/NotificationSend/Notification
 import CorrespondenceResponseField from "../components/Correspondence/CorrespondenceResponseField";
 import classes from "./styles/CorrespondencePage.module.css";
 
-
+type Channel = "email" | "sms";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMAIL_SUBJECT = "Varslingstest Altinn";
-const EMAIL_BODY = "Dette er en varslingstest fra Altinn.\nDenne meldingen kan ikke besvares.";
-const RESPONSE_STORAGE_KEY = "notifSendResponse";
+// Optional + or 00, then 8–15 digits. Spaces are removed first. Matches the backend check
+const PHONE_REGEX = /^(\+|00)?\d{8,15}$/;
+
+const MESSAGE_BODY = "Dette er en varslingstest fra Altinn.\nDenne meldingen kan ikke besvares.";
+
+const CHANNELS = {
+    email: {
+        // Same key as before, so a stored email response still loads after this change
+        storageKey: "notifSendResponse",
+        heading: "Send test e-post",
+        label: "E-postadresse",
+        invalidText: "Ugyldig e-postadresse",
+        isValid: (value: string) => EMAIL_REGEX.test(value),
+        subject: "Varslingstest Altinn" as string | undefined,
+        warning: "Du kommer til å sende denne mailen til en ekte mottaker hvis mailen eksisterer",
+        buttonText: "Send e-post",
+        successTitle: "E-post bestilt",
+    },
+    sms: {
+        storageKey: "notifSendSmsResponse",
+        heading: "Send test SMS",
+        label: "Mobilnummer",
+        invalidText: "Ugyldig mobilnummer",
+        isValid: (value: string) => PHONE_REGEX.test(value.replace(/\s/g, "")),
+        subject: undefined as string | undefined,
+        warning: "Du kommer til å sende denne SMS-en til en ekte mottaker hvis nummeret eksisterer",
+        buttonText: "Send SMS",
+        successTitle: "SMS bestilt",
+    },
+};
 
 // A bad stored value must never stop the page from loading
-const loadStoredResponse = (): NotificationSendResponse | undefined => {
-    const item = sessionStorage.getItem(RESPONSE_STORAGE_KEY);
+const loadStoredResponse = (channel: Channel): NotificationSendResponse | undefined => {
+    const key = CHANNELS[channel].storageKey;
+    const item = sessionStorage.getItem(key);
     if (!item) return undefined;
 
     try {
         const parsed = JSON.parse(item);
         // Valid JSON can still be an old or unexpected shape
-        if (typeof parsed?.statusCode === "number"){
+        if (typeof parsed?.statusCode === "number") {
             return parsed;
         }
     } catch {
         // Malformed JSON, handled below
     }
 
-    sessionStorage.removeItem(RESPONSE_STORAGE_KEY);
+    sessionStorage.removeItem(key);
     return undefined;
 };
 
 export const NotificationSendPage = () => {
-    const  post = useSendTestEmail();
+    const emailPost = useSendTestEmail();
+    const smsPost = useSendTestSms();
     const environment = useAppStore((state) => state.environment);
 
-    // The recipient's email is personal data, so it is never stored.
-    const [emailAddress, setEmailAddress] = useState<string>("");
+    const [channel, setChannel] = useState<Channel>("email");
+    const config = CHANNELS[channel];
 
-    const [response, setResponse] = useState<NotificationSendResponse | undefined>(loadStoredResponse);
+    // The recipient (email or phone number) is personal data, so it is never stored.
+    const [recipient, setRecipient] = useState<string>("");
 
-    const emailError = useMemo(
-        () =>
-            emailAddress && !EMAIL_REGEX.test(emailAddress.trim())
-                ? "Ugyldig e-postadresse"
-                : undefined,
-            [emailAddress]
+    const [response, setResponse] = useState<NotificationSendResponse | undefined>(
+        () => loadStoredResponse("email")
     );
 
-    const isDisabled = !emailAddress || !!emailError || post.isPending;
-
-    // One key per intended send. Reused when trying after an error,
-    // so Notifications doesn't send the same email twice
+    // One key per intended send. Reused when trying again after an error,
+    // so Notifications doesn't send the same message twice
     const [idempotencyId, setIdempotencyId] = useState<string>(() => crypto.randomUUID());
 
+    const recipientError = useMemo(
+        () =>
+            recipient && !config.isValid(recipient.trim())
+                ? config.invalidText
+                : undefined,
+        [recipient, config]
+    );
+
+    const isPending = emailPost.isPending || smsPost.isPending;
+    const isDisabled = !recipient || !!recipientError || isPending;
+
+    const handleChannelChange = (value: string) => {
+        const next = value as Channel;
+        setChannel(next);
+        // Don't carry an email address over into the phone field or the other way round
+        setRecipient("");
+        setIdempotencyId(crypto.randomUUID());
+        setResponse(loadStoredResponse(next));
+    };
+
     const handleSend = async () => {
-        if(isDisabled) return;
+        if (isDisabled) return;
+        const value = recipient.trim();
 
         try {
-            const result = await post.mutateAsync({
-                environment,
-                request: { emailAddress: emailAddress.trim(), idempotencyId},
-            });
+            const result =
+                channel === "email"
+                    ? await emailPost.mutateAsync({
+                          environment,
+                          request: { emailAddress: value, idempotencyId },
+                      })
+                    : await smsPost.mutateAsync({
+                          environment,
+                          request: { phoneNumber: value, idempotencyId },
+                      });
+
             setResponse(result);
-            // requestBody contains the recipient's email – keep it in memory only
+            // requestBody contains the recipient – keep it in memory only
             sessionStorage.setItem(
-                RESPONSE_STORAGE_KEY,
+                config.storageKey,
                 JSON.stringify({ ...result, requestBody: "" })
             );
 
@@ -86,47 +138,61 @@ export const NotificationSendPage = () => {
     return (
         <div>
             <Heading className={classes.heading} level={1} data-size="sm">
-                Send test e-post
-                <TestFlaskIcon/>
+                {config.heading}
+                <TestFlaskIcon />
             </Heading>
 
             <div className={classes.container}>
                 <div className={classes.formContainer}>
-                    <MessageInputField 
+                    <ToggleGroup
+                        value={channel}
+                        data-toggle-group="Varslingskanal"
+                        onChange={handleChannelChange}
+                        data-size="sm"
+                    >
+                        <ToggleGroup.Item value="email">E-post</ToggleGroup.Item>
+                        <ToggleGroup.Item value="sms">SMS</ToggleGroup.Item>
+                    </ToggleGroup>
+
+                    <MessageInputField
                         className={classes.messageField}
-                        labelText="E-postadresse"
+                        labelText={config.label}
                         multiline={false}
-                        value={emailAddress}
+                        value={recipient}
                         onChange={(value) => {
-                            setEmailAddress(value);
+                            setRecipient(value);
                             setIdempotencyId(crypto.randomUUID());
                         }}
                     />
-                    {emailError && <Alert data-color="danger">{emailError}</Alert>}
+                    {recipientError && <Alert data-color="danger">{recipientError}</Alert>}
+
                     <div>
-                        <Paragraph><strong>Meldingstittel:</strong></Paragraph>
-                        <Paragraph>{EMAIL_SUBJECT}</Paragraph>
+                        {config.subject && (
+                            <>
+                                <Paragraph><strong>Meldingstittel:</strong></Paragraph>
+                                <Paragraph>{config.subject}</Paragraph>
+                            </>
+                        )}
 
                         <Paragraph><strong>Meldingstekst:</strong></Paragraph>
-                        <Paragraph style={{ whiteSpace: "pre-line" }}>{EMAIL_BODY}</Paragraph>
+                        <Paragraph style={{ whiteSpace: "pre-line" }}>{MESSAGE_BODY}</Paragraph>
                     </div>
 
-                    <Alert data-color="warning">
-                        Du kommer til å sende denne mailen til en ekte mottaker hvis mailen eksisterer
-                    </Alert>
+                    <Alert data-color="warning">{config.warning}</Alert>
 
                     <Button onClick={handleSend} disabled={isDisabled}>
-                        Send e-post
+                        {config.buttonText}
                     </Button>
                 </div>
 
                 <div className={classes.responseContainer}>
                     {response && (
                         <div>
-                            <ResponseStatusCode
-                                statuscode={response.statusCode}
+                            <ResponseStatusCode statuscode={response.statusCode} />
+                            <NotificationSendSummary
+                                response={response}
+                                successTitle={config.successTitle}
                             />
-                            <NotificationSendSummary response={response} />
                             <CorrespondenceResponseField responseData={response} />
                         </div>
                     )}
