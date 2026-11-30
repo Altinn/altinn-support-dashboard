@@ -193,7 +193,7 @@ namespace altinn_support_dashboard.backend.Tests.Controllers
                 .ReturnsAsync(new NotificationSendResponse
                 {
                     StatusCode = HttpStatusCode.Created,
-                    Result = new InstantEmailOrderResult
+                    Result = new InstantOrderResult
                     {
                         NotificationOrderId = orderId,
                         Notification = new InstantNotificationShipment { ShipmentId = shipmentId }

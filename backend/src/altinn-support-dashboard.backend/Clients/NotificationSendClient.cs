@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using altinn_support_dashboard.Server.Models;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Models.notifications;
 
 public class NotificationSendClient : INotificationSendClient
@@ -41,6 +42,40 @@ public class NotificationSendClient : INotificationSendClient
         var config = GetEnvironmentConfiguration(environmentName);
         var client = _clientFactory.CreateClient(environmentName);
         client.Timeout = TimeSpan.FromSeconds(config.Timeout);
+
+        var requestBody = JsonSerializer.Serialize(order, _json);
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(config.BaseAddressAltinn3), url))
+        {
+            Content = new StringContent(requestBody, Encoding.UTF8, "application/json")
+        };
+        request.Headers.Add("ApiKey", config.ApiKey);
+        request.Headers.Add("Ocp-Apim-Subscription-Key", config.Ocp_Apim_Subscription_Key);
+
+        var response = await client.SendAsync(request);
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        var responseHeaders = response.Headers
+            .Where(h => !ExcludedHeaders.Contains(h.Key, StringComparer.OrdinalIgnoreCase))
+            .Select(h => $"{h.Key}: {string.Join(", ",h.Value )}");
+
+        var result = new NotificationSendResponse
+        {
+            StatusCode = response.StatusCode,
+            ResponseBody = responseBody,
+            ResponseHeader = string.Join("\r\n", responseHeaders),
+            RequestBody = requestBody
+        };
+
+        if (response.IsSuccessStatusCode)
+        {
+            result.Result = TryDeserialize<InstantOrderResult>(responseBody);
+        }
+        else
+        {
+            _logger.LogWarning("Instant {Channel} order failed in environment {EnvironmentName} with status code {StatusCode}", channel, environmentName, response.StatusCode);
+            result.Problem = TryDeserialize<NotificationProblem>(responseBody);
+        }
+        return result;
     }
 
     private EnvironmentConfiguration GetEnvironmentConfiguration(string environmentName) =>
