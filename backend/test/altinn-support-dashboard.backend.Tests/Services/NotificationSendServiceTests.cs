@@ -142,6 +142,8 @@ public class NotificationSendServiceTests
     [InlineData("  +47 999 99 999  ", "+4799999999")]
     [InlineData("+46701234567", "+46701234567")]
     [InlineData("0046701234567", "+46701234567")]
+    [InlineData("99\t999 999", "+4799999999")]
+    [InlineData("00 47 999 99 999", "+4799999999")]
     public async Task SendTestSms_NormalizesPhoneNumberToInternationalFormat(string input, string expected)
     {
         await _service.SendTestSms(new NotificationSendSmsRequest { PhoneNumber = input }, EnvironmentName, IdempotencyId, SendersReference);
@@ -159,6 +161,9 @@ public class NotificationSendServiceTests
     [InlineData("abcdefgh")]
     [InlineData("9999-9999")]
     [InlineData("+1234567890123456")]
+    [InlineData("46701234567")]
+    [InlineData("123456789")]
+    [InlineData("00123456")]
     public async Task SendTestSms_WithInvalidPhoneNumber_ThrowsBadRequest(string phoneNumber)
     {
         var request = new NotificationSendSmsRequest { PhoneNumber = phoneNumber };

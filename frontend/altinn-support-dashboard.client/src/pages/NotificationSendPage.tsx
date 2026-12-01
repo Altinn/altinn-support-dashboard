@@ -13,8 +13,17 @@ import classes from "./styles/CorrespondencePage.module.css";
 type Channel = "email" | "sms";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Optional + or 00, then 8–15 digits. Spaces are removed first. Matches the backend check
-const PHONE_REGEX = /^(\+|00)?\d{8,15}$/;
+// Same normalization as NotificationSendService.ToInternationalPhoneNumber in the backend,
+// so the button is only enabled for numbers the backend accepts
+const toInternationalPhoneNumber = (value: string): string | null => {
+    let number = value.replace(/\s/g, "");
+    if (number.startsWith("00")) number = "+" + number.slice(2);
+
+    if (/^\d{8}$/.test(number)) number = "+47" + number; // local Norwegian number
+    else if (/^47\d{8}$/.test(number)) number = "+" + number; // Norwegian country code without +
+
+    return /^\+\d{8,15}$/.test(number) ? number : null;
+};
 
 const MESSAGE_BODY = "Dette er en varslingstest fra Altinn.\nDenne meldingen kan ikke besvares.";
 
@@ -36,7 +45,7 @@ const CHANNELS = {
         heading: "Send test SMS",
         label: "Mobilnummer",
         invalidText: "Ugyldig mobilnummer",
-        isValid: (value: string) => PHONE_REGEX.test(value.replace(/\s/g, "")),
+        isValid: (value: string) => toInternationalPhoneNumber(value) !== null,
         subject: undefined as string | undefined,
         warning: "Du kommer til å sende denne SMS-en til en ekte mottaker hvis nummeret eksisterer",
         buttonText: "Send SMS",
@@ -150,8 +159,9 @@ export const NotificationSendPage = () => {
                         onChange={handleChannelChange}
                         data-size="sm"
                     >
-                        <ToggleGroup.Item value="email">E-post</ToggleGroup.Item>
-                        <ToggleGroup.Item value="sms">SMS</ToggleGroup.Item>
+                        {/* Locked while sending, so the result can't end up under the other channel */}
+                        <ToggleGroup.Item value="email" disabled={isPending}>E-post</ToggleGroup.Item>
+                        <ToggleGroup.Item value="sms" disabled={isPending}>SMS</ToggleGroup.Item>
                     </ToggleGroup>
 
                     <MessageInputField

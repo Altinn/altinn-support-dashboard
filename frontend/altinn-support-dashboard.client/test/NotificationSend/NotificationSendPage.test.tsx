@@ -252,7 +252,9 @@ describe("NotificationSendPage", () => {
       expect(screen.getByText(/SMS-en til en ekte mottaker/)).toBeInTheDocument();
     });
 
-    it.each(["123", "abcdefgh", "9999-9999"])(
+    // 46701234567 and 123456789: bare 9+ digits without + or 00 are rejected by the backend
+    // 00123456: becomes +123456, which is too short
+    it.each(["123", "abcdefgh", "9999-9999", "46701234567", "123456789", "00123456"])(
       "should show error and keep button disabled for invalid number %s",
       async (number) => {
         render(<NotificationSendPage />);
@@ -265,7 +267,15 @@ describe("NotificationSendPage", () => {
       }
     );
 
-    it.each(["99999999", "999 99 999", "+4799999999", "004799999999"])(
+    it.each([
+      "99999999",
+      "999 99 999",
+      "99 999 999",
+      "+4799999999",
+      "004799999999",
+      "4799999999",
+      "+46701234567",
+    ])(
       "should enable button for valid number %s",
       async (number) => {
         render(<NotificationSendPage />);
@@ -277,6 +287,21 @@ describe("NotificationSendPage", () => {
         expect(sendSmsButton()).toBeEnabled();
       }
     );
+
+    it("should disable the channel toggle while a send is pending", () => {
+      mockHook(vi.fn(), true);
+      render(<NotificationSendPage />);
+
+      expect(screen.getByRole("radio", { name: "SMS" })).toBeDisabled();
+      expect(screen.getByRole("radio", { name: "E-post" })).toBeDisabled();
+    });
+
+    it("should enable the channel toggle when no send is pending", () => {
+      render(<NotificationSendPage />);
+
+      expect(screen.getByRole("radio", { name: "SMS" })).toBeEnabled();
+      expect(screen.getByRole("radio", { name: "E-post" })).toBeEnabled();
+    });
 
     it("should clear the input when switching channel", async () => {
       render(<NotificationSendPage />);

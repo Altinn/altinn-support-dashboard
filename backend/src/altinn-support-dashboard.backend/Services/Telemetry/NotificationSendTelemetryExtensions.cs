@@ -7,12 +7,6 @@ public static class NotificationSendTelemetryExtensions
 {
     private const string FeatureArea = "notifications";
 
-    public static void TrackTestEmailSent(this ITelemetryService telemetry, NotificationSendResponse response, string sendersReference, string userId, string environment) =>
-        telemetry.TrackTestNotificationSent("testEmail", response, sendersReference, userId, environment);
-
-    public static void TrackTestEmailFailed(this ITelemetryService telemetry, Exception exception, string sendersReference, string userId, string environment) =>
-        telemetry.TrackTestNotificationFailed("testEmail", exception, sendersReference, userId, environment);
-
     // The recipient (email or phone number) is intentionally not logged.
     // Successful sends can be traced to the recipient via shipmentId.
     public static void TrackTestNotificationSent(this ITelemetryService telemetry, string eventName, NotificationSendResponse response, string sendersReference, string userId, string environment)

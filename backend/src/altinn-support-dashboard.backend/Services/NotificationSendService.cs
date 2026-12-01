@@ -67,7 +67,8 @@ public class NotificationSendService : INotificationSendService
     // Altinn needs the international format. A plain 8-digit number is treated as Norwegian
     private static string? ToInternationalPhoneNumber(string input)
     {
-        var number = PhoneNumberUtils.NormalizeInternationalPrefix(input).Replace(" ", "");
+        // Remove all whitespace (tabs, non-breaking spaces from pasting) before checking for 00
+        var number = PhoneNumberUtils.NormalizeInternationalPrefix(Regex.Replace(input, @"\s", ""));
 
         if (PhoneNumberUtils.IsLocalNorwegianNumber(number))
         {
