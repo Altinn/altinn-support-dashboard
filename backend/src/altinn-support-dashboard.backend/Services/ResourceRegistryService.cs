@@ -1,8 +1,10 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using altinn_support_dashboard.Server.Clients;
 using altinn_support_dashboard.Server.Models;
 using Microsoft.Extensions.Caching.Memory;
 using Models.altinn3Dtos;
+using System.Text;
 
 namespace altinn_support_dashboard.Server.Services;
 
@@ -10,6 +12,8 @@ public class ResourceRegistryService : IResourceRegistryService
 {
     private readonly IResourceRegistryClient _resourceRegistryClient;
     private readonly IMemoryCache _cache;
+    private static string NormalizeText(string value) =>
+        Regex.Replace(value.Normalize(NormalizationForm.FormC), @"\s+", " ").Trim();
 
     public ResourceRegistryService(IResourceRegistryClient resourceRegistryClient, IMemoryCache cache)
     {
@@ -36,10 +40,11 @@ public class ResourceRegistryService : IResourceRegistryService
     public async Task<List<ResourceSearchResult>> SearchResources(string environmentName, string query)
     {
         var response = await GetCachedResourceList(environmentName);
+        var normalizedQuery = NormalizeText(query);
 
         return response.Where(r =>
-            r.Title?.Values.Any(v => v.Contains(query, StringComparison.OrdinalIgnoreCase)) == true ||
-            r.Identifier?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+            r.Title?.Values.Any(v => NormalizeText(v).Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase)) == true ||
+            r.Identifier?.Contains(normalizedQuery, StringComparison.OrdinalIgnoreCase) == true
         ).ToList();   
     }
 

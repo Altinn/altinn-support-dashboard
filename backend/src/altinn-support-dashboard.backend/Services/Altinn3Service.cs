@@ -498,11 +498,9 @@ public class Altinn3Service : IAltinn3Service
             {
                 try
                 {
-                    var resourceNames = await GetResourceNamesFromCodes(roles.AuthorizedResources, environment);
-                    if (resourceNames != null)
-                    {
-                        roles.AuthorizedResources = resourceNames;
-                    }
+                    var resourceDetails = await GetResourceDetailsFromCodes(roles.AuthorizedResources, environment);
+                    roles.AuthorizedResourceDetails = resourceDetails;
+                    roles.AuthorizedResources = resourceDetails.Select(r => r.Name).ToList();
                 }
                 catch (Exception e) { _logger.LogError(e, "Failed to convert authorized resource codes to display names for environment {Environment}", environment); }
             }
@@ -568,26 +566,21 @@ public class Altinn3Service : IAltinn3Service
     }
 
     public async Task<List<string>> GetResourceNamesFromCodes(List<string> resourceCodes, string environmentName)
-    {
-        List<ResourceDetailsDto> resourceList = await _resourceRegistryService.GetResourceList(environmentName);
-        List<string> resourceNames = [];
-        foreach (string resourceCode in resourceCodes)
-        {
-            var resource = resourceList.FirstOrDefault(r => r.Identifier == resourceCode);
-            string? resourceName = resource?.Title.FindFirstTitle();
-            if (resourceName != null)
-            {
-                resourceNames.Add(resourceName);
-            }
-            //Failsafe if it is not part of the registry
-            else
-            {
-                resourceNames.Add(resourceCode);
-            }
-        }
-        return resourceNames;
-    }
+{
+    var details = await GetResourceDetailsFromCodes(resourceCodes, environmentName);
+    return details.Select(r => r.Name).ToList();
+}
 
+private async Task<List<AuthorizedResourceDto>> GetResourceDetailsFromCodes(List<string> resourceCodes, string environmentName)
+{
+    List<ResourceDetailsDto> resourceList = await _resourceRegistryService.GetResourceList(environmentName);
+    return resourceCodes.Select(code => new AuthorizedResourceDto
+    {
+        Identifier = code,
+        //Failsafe if it is not part of the registry
+        Name = resourceList.FirstOrDefault(r => r.Identifier == code)?.Title.FindFirstTitle() ?? code,
+    }).ToList();
+}
     public async Task<List<Altinn2RoleDto>> GetAltinn2RolesList(string environmentName)
     {
 
