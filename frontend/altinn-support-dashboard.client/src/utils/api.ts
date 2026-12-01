@@ -19,6 +19,7 @@ import {
   Altinn2Role,
   PolicyRule,
   Resource,
+  ResourceListItem,
   ResourceSearchResult,
 } from "../models/resourceModels";
 import { PartyModel } from "../models/PartyModel";
@@ -227,6 +228,17 @@ export const fetchResources = async (
 
   const data = await res.json();
   return Array.isArray(data) ? data : [data];
+};
+
+export const fetchResourceList = async (
+  environment: string
+): Promise<ResourceListItem[]> => {
+  const res = await authorizedFetch(
+    `${getBaseUrl(environment)}/resource/resourcelist`
+  );
+  if (!res.ok)
+    throw new Error((await res.text()) || "Error fetching resource list");
+  return await res.json();
 };
 
 export const fetchResourceByIdentifier = async (
