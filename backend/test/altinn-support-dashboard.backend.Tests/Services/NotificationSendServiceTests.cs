@@ -164,6 +164,11 @@ public class NotificationSendServiceTests
     [InlineData("46701234567")]
     [InlineData("123456789")]
     [InlineData("00123456")]
+    [InlineData("+479999999")]     // 7 digits after +47
+    [InlineData("+47999999999")]   // 9 digits after +47
+    [InlineData("00479999999")]    // 00 form, 7 digits
+    [InlineData("000123456789")]   // becomes +0123456789, country code can't start with 0
+    [InlineData("+0123456789")]
     public async Task SendTestSms_WithInvalidPhoneNumber_ThrowsBadRequest(string phoneNumber)
     {
         var request = new NotificationSendSmsRequest { PhoneNumber = phoneNumber };

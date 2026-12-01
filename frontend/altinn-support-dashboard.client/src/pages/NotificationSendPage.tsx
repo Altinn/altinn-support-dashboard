@@ -22,7 +22,11 @@ const toInternationalPhoneNumber = (value: string): string | null => {
     if (/^\d{8}$/.test(number)) number = "+47" + number; // local Norwegian number
     else if (/^47\d{8}$/.test(number)) number = "+" + number; // Norwegian country code without +
 
-    return /^\+\d{8,15}$/.test(number) ? number : null;
+    // Norwegian numbers are always 8 digits after +47
+    if (number.startsWith("+47")) return /^\+47\d{8}$/.test(number) ? number : null;
+
+    // Country codes never start with 0
+    return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
 };
 
 const MESSAGE_BODY = "Dette er en varslingstest fra Altinn.\nDenne meldingen kan ikke besvares.";
@@ -53,6 +57,12 @@ const CHANNELS = {
     },
 };
 
+const CHANNEL_STORAGE_KEY = "notifSendChannel";
+
+// Anything other than "sms" (missing or edited by hand) falls back to email
+const loadStoredChannel = (): Channel =>
+    sessionStorage.getItem(CHANNEL_STORAGE_KEY) === "sms" ? "sms" : "email";
+
 // A bad stored value must never stop the page from loading
 const loadStoredResponse = (channel: Channel): NotificationSendResponse | undefined => {
     const key = CHANNELS[channel].storageKey;
@@ -78,14 +88,14 @@ export const NotificationSendPage = () => {
     const smsPost = useSendTestSms();
     const environment = useAppStore((state) => state.environment);
 
-    const [channel, setChannel] = useState<Channel>("email");
+    const [channel, setChannel] = useState<Channel>(loadStoredChannel);
     const config = CHANNELS[channel];
 
     // The recipient (email or phone number) is personal data, so it is never stored.
     const [recipient, setRecipient] = useState<string>("");
 
     const [response, setResponse] = useState<NotificationSendResponse | undefined>(
-        () => loadStoredResponse("email")
+        () => loadStoredResponse(channel)
     );
 
     // One key per intended send. Reused when trying again after an error,
@@ -106,6 +116,7 @@ export const NotificationSendPage = () => {
     const handleChannelChange = (value: string) => {
         const next = value as Channel;
         setChannel(next);
+        sessionStorage.setItem(CHANNEL_STORAGE_KEY, next);
         // Don't carry an email address over into the phone field or the other way round
         setRecipient("");
         setIdempotencyId(crypto.randomUUID());

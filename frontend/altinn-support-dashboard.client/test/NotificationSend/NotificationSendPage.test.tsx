@@ -254,7 +254,20 @@ describe("NotificationSendPage", () => {
 
     // 46701234567 and 123456789: bare 9+ digits without + or 00 are rejected by the backend
     // 00123456: becomes +123456, which is too short
-    it.each(["123", "abcdefgh", "9999-9999", "46701234567", "123456789", "00123456"])(
+    // +479999999, +47999999999, 00479999999: Norwegian numbers need exactly 8 digits after +47
+    it.each([
+      "123",
+      "abcdefgh",
+      "9999-9999",
+      "46701234567",
+      "123456789",
+      "00123456",
+      "+479999999",
+      "+47999999999",
+      "00479999999",
+      "000123456789", // becomes +0123456789, country code can't start with 0
+      "+0123456789",
+    ])(
       "should show error and keep button disabled for invalid number %s",
       async (number) => {
         render(<NotificationSendPage />);
@@ -301,6 +314,33 @@ describe("NotificationSendPage", () => {
 
       expect(screen.getByRole("radio", { name: "SMS" })).toBeEnabled();
       expect(screen.getByRole("radio", { name: "E-post" })).toBeEnabled();
+    });
+
+    it("should open on SMS with its stored response when SMS was the last channel", () => {
+      sessionStorage.setItem("notifSendChannel", "sms");
+      sessionStorage.setItem(
+        "notifSendSmsResponse",
+        JSON.stringify({ statusCode: 400, problem: { title: "SMS problem" } })
+      );
+      render(<NotificationSendPage />);
+
+      expect(screen.getByText("Mobilnummer")).toBeInTheDocument();
+      expect(screen.getByText("SMS problem")).toBeInTheDocument();
+    });
+
+    it("should remember the selected channel", async () => {
+      render(<NotificationSendPage />);
+
+      await switchToSms();
+
+      expect(sessionStorage.getItem("notifSendChannel")).toBe("sms");
+    });
+
+    it("should fall back to email when the stored channel is not valid", () => {
+      sessionStorage.setItem("notifSendChannel", "fax");
+      render(<NotificationSendPage />);
+
+      expect(screen.getByText("E-postadresse")).toBeInTheDocument();
     });
 
     it("should clear the input when switching channel", async () => {

@@ -79,6 +79,13 @@ public class NotificationSendService : INotificationSendService
             number = "+" + number;
         }
 
-        return Regex.IsMatch(number, @"^\+\d{8,15}$") ? number : null;
+        // Norwegian numbers are always 8 digits after +47
+        if (number.StartsWith("+47"))
+        {
+            return Regex.IsMatch(number, @"^\+47\d{8}$") ? number : null;
+        }
+
+        // Country codes never start with 0
+        return Regex.IsMatch(number, @"^\+[1-9]\d{7,14}$") ? number : null;
     }
 }
