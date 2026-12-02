@@ -14,8 +14,9 @@ public class RolesAndRightsDto
 public class AuthorizedResourceDto
 {
     public required string Identifier { get; set; }
-    public required string Name { get; set;}
+    public required string Name { get; set; }
 }
+
 public class AuthorizedInstanceDto
 {
     public string? ResourceId { get; set; }

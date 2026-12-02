@@ -12,8 +12,6 @@ public class ResourceRegistryService : IResourceRegistryService
 {
     private readonly IResourceRegistryClient _resourceRegistryClient;
     private readonly IMemoryCache _cache;
-    private static string NormalizeText(string value) =>
-        Regex.Replace(value.Normalize(NormalizationForm.FormC), @"\s+", " ").Trim();
 
     public ResourceRegistryService(IResourceRegistryClient resourceRegistryClient, IMemoryCache cache)
     {
@@ -67,6 +65,9 @@ public class ResourceRegistryService : IResourceRegistryService
         }
         return JsonSerializer.Deserialize<List<PolicyRule>>(json);
     }
+
+    private static string NormalizeText(string value) =>
+        Regex.Replace(value.Normalize(NormalizationForm.FormC), @"\s+", " ").Trim();
 
     private async Task<List<ResourceSearchResult>> GetCachedResourceList(string environmentName)
     {

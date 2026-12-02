@@ -85,6 +85,36 @@ public class ResourceRegistryServiceTest
     }
 
     [Fact]
+    public async Task SearchResources_MatchesTitle_WhenTitleHasDoubleSpaces()
+    {
+        SetupCacheMiss();
+        var json = """
+            [
+                {"identifier": "svv-sn3", "title": {"nb": "Brev fra Statens vegvesen sikkerhetsnivå  3"}},
+                {"identifier": "svv-sn4", "title": {"nb": "Brev fra Statens vegvesen sikkerhetsnivå  4"}}
+            ]
+            """;
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(json);
+
+        var results = await _service.SearchResources("TT02", "sikkerhetsnivå 3");
+
+        var result = Assert.Single(results);
+        Assert.Equal("svv-sn3", result.Identifier);
+    }
+
+    [Fact]
+    public async Task SearchResources_IgnoresExtraWhitespaceInQuery()
+    {
+        SetupCacheMiss();
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(ResourceListJson);
+
+        var results = await _service.SearchResources("TT02", "  Noe   annet ");
+
+        var result = Assert.Single(results);
+        Assert.Equal("app2", result.Identifier);
+    }
+
+    [Fact]
     public async Task SearchResources_DelegatesToClient()
     {
         SetupCacheMiss();

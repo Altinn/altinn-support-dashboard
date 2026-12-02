@@ -566,21 +566,22 @@ public class Altinn3Service : IAltinn3Service
     }
 
     public async Task<List<string>> GetResourceNamesFromCodes(List<string> resourceCodes, string environmentName)
-{
-    var details = await GetResourceDetailsFromCodes(resourceCodes, environmentName);
-    return details.Select(r => r.Name).ToList();
-}
-
-private async Task<List<AuthorizedResourceDto>> GetResourceDetailsFromCodes(List<string> resourceCodes, string environmentName)
-{
-    List<ResourceDetailsDto> resourceList = await _resourceRegistryService.GetResourceList(environmentName);
-    return resourceCodes.Select(code => new AuthorizedResourceDto
     {
-        Identifier = code,
-        //Failsafe if it is not part of the registry
-        Name = resourceList.FirstOrDefault(r => r.Identifier == code)?.Title.FindFirstTitle() ?? code,
-    }).ToList();
-}
+        var details = await GetResourceDetailsFromCodes(resourceCodes, environmentName);
+        return details.Select(r => r.Name).ToList();
+    }
+
+    private async Task<List<AuthorizedResourceDto>> GetResourceDetailsFromCodes(List<string> resourceCodes, string environmentName)
+    {
+        List<ResourceDetailsDto> resourceList = await _resourceRegistryService.GetResourceList(environmentName);
+        return resourceCodes.Select(code => new AuthorizedResourceDto
+        {
+            Identifier = code,
+            //Failsafe if it is not part of the registry
+            Name = resourceList.FirstOrDefault(r => r.Identifier == code)?.Title.FindFirstTitle() ?? code,
+        }).ToList();
+    }
+
     public async Task<List<Altinn2RoleDto>> GetAltinn2RolesList(string environmentName)
     {
 

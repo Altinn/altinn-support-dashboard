@@ -5,16 +5,16 @@ import "@testing-library/jest-dom/vitest";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NotificationShipmentCard from "../../src/components/Notification/NIN-search/NotificationShipmentCard";
+import {
+  NotificationShipmentResponse,
+  DeliveryAttempt,
+} from "../../src/models/notificationModels";
 
 const resourceNameMap = new Map<string, string>();
 vi.mock("../../src/hooks/hooks", () => ({
   useResourceNames: () => (resourceId?: string) =>
     resourceId ? resourceNameMap.get(resourceId) : undefined,
 }));
-import {
-  NotificationShipmentResponse,
-  DeliveryAttempt,
-} from "../../src/models/notificationModels";
 
 const makeShipment = (
   overrides?: Partial<NotificationShipmentResponse>
