@@ -17,6 +17,7 @@ import NotificationShipmentCard from "../components/Notification/NIN-search/Noti
 import NotificationFilterDropdown from "../components/Notification/NotificationFilterDropdown";
 import usePersistedArray from "../hooks/usePersistedArray";
 import { collectUnique } from "../utils/utils";
+import { useIncomingNavigationState } from "../hooks/useIncomingNavigationState";
 
 type SearchType = "shipmentId" | "advanced";
 
@@ -32,12 +33,19 @@ const toggleValue = (
 export const NotificationPage = () => {
   const environment = useAppStore((state) => state.environment);
 
-  const [searchType, setSearchType] = useState<SearchType>(
-    () =>
-      (sessionStorage.getItem("notif_searchType") as SearchType) || "shipmentId"
+  // Navigated here via an EntityLink (e.g. from Varsling send)?
+  const incomingState = useIncomingNavigationState<{ shipmentId?: string }>();
+
+  const [searchType, setSearchType] = useState<SearchType>(() =>
+    incomingState?.shipmentId
+      ? "shipmentId"
+      : (sessionStorage.getItem("notif_searchType") as SearchType) || "shipmentId"
   );
   const [shipmentIdValue, setShipmentIdValue] = useState(
-    () => sessionStorage.getItem("notif_shipmentIdValue") || ""
+    () =>
+      incomingState?.shipmentId ||
+      sessionStorage.getItem("notif_shipmentIdValue") ||
+      ""
   );
   const [advancedSearchValue, setAdvancedSearchValue] = useState(
     () => sessionStorage.getItem("notif_advancedSearchValue") || ""
