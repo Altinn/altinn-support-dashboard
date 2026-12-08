@@ -11,3 +11,19 @@ export const formatDate = (dateString: string): string => {
     minute: "2-digit",
   });
 };
+
+export const isOlderThanMonths = (
+  dateString: string | undefined,
+  months: number
+): boolean => {
+  if (!dateString || dateString.startsWith("0001-01-01")){
+    return false;
+  }
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())){
+    return false;
+  }
+  const treshold = new Date();
+  treshold.setMonth(treshold.getMonth() - months);
+  return date < treshold;
+}
