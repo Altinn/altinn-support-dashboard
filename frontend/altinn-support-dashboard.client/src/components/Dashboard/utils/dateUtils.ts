@@ -16,16 +16,36 @@ export const isOlderThanMonths = (
   dateString: string | undefined,
   months: number
 ): boolean => {
-  if (!dateString || dateString.startsWith("0001-01-01")){
+  if (!dateString || dateString.startsWith("0001-01-01")) {
     return false;
   }
-  const date = new Date(dateString);
-  if (isNaN(date.getTime())){
+  const changed = new Date(dateString);
+  if (isNaN(changed.getTime())) {
     return false;
   }
-  const treshold = new Date();
-  treshold.setMonth(treshold.getMonth() - months);
-  return date < treshold;
-}
+
+  const today = new Date();
+  const targetMonth = today.getMonth() - months;
+  const lastDayOfTargetMonth = new Date(
+    today.getFullYear(),
+    targetMonth + 1,
+    0
+  ).getDate();
+
+  // Same calendar day, `months` months back (clamped to month end), at midnight
+  const threshold = new Date(
+    today.getFullYear(),
+    targetMonth,
+    Math.min(today.getDate(), lastDayOfTargetMonth)
+  );
+
+  const changedDay = new Date(
+    changed.getFullYear(),
+    changed.getMonth(),
+    changed.getDate()
+  );
+
+  return changedDay < threshold;
+};
 
 export const OUTDATED_CONTACT_MONTHS = 18;
