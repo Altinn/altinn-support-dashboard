@@ -1,6 +1,6 @@
 import { useDashboardStore } from "../../../../stores/DashboardStore";
 import { Tooltip, Label } from "@digdir/designsystemet-react";
-import { formatDate, isOlderThanMonths } from "../../utils/dateUtils";
+import { formatDate, isOlderThanMonths, OUTDATED_CONTACT_MONTHS} from "../../utils/dateUtils";
 import classes from "../../styles/ContactInfoCell.module.css";
 
 interface ContactInfoCellProps {
@@ -8,7 +8,6 @@ interface ContactInfoCellProps {
   contactLastChanged?: string;
 }
 
-const OUTDATED_MONTHS = 18;
 
 const ContactInfoCell: React.FC<ContactInfoCellProps> = ({
   contact,
@@ -22,10 +21,10 @@ const ContactInfoCell: React.FC<ContactInfoCellProps> = ({
     userInput.length > 0 &&
     contact.replace(/\s/g, "").toLowerCase().includes(userInput.toLowerCase());
 
-    const isOutdated = isOlderThanMonths(contactLastChanged, OUTDATED_MONTHS);
+    const isOutdated = isOlderThanMonths(contactLastChanged, OUTDATED_CONTACT_MONTHS);
 
     const tooltipText = isOutdated
-      ? `Dato endret: ${formatDate(contactLastChanged!)} (over ${OUTDATED_MONTHS} måneder siden)`
+      ? `Dato endret: ${formatDate(contactLastChanged!)} (over ${OUTDATED_CONTACT_MONTHS} måneder siden)`
       : `Dato endret: ${formatDate(contactLastChanged!)}`;
 
   return (

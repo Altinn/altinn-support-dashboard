@@ -27,3 +27,5 @@ export const isOlderThanMonths = (
   treshold.setMonth(treshold.getMonth() - months);
   return date < treshold;
 }
+
+export const OUTDATED_CONTACT_MONTHS = 18;
