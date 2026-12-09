@@ -42,3 +42,7 @@
     font-size: var(--ds-font-size-5);
   }
 }
+
+.outdated {
+  color: var(--ds-color-danger-text-subtle);
+}

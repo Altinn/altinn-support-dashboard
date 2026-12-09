@@ -130,5 +130,43 @@ describe("NotificationContactCell", () => {
     const cell = screen.getByRole("cell");
     expect(cell).toHaveTextContent("");
   });
+
+  it("should apply outdated class when isOutdated is true", () => {
+    render(
+      <NotificationContactCell contact={mockContact} field="email" isOutdated />
+    );
+
+    expect(screen.getByRole("cell").className).toContain("outdated");
+  });
+
+  it("should not apply outdated class when isOutdated is false", () => {
+    render(
+      <NotificationContactCell
+        contact={mockContact}
+        field="email"
+        isOutdated={false}
+      />
+    );
+
+    expect(screen.getByRole("cell").className).not.toContain("outdated");
+  });
+
+  it("should not apply outdated class by default", () => {
+    render(<NotificationContactCell contact={mockContact} field="email" />);
+
+    expect(screen.getByRole("cell").className).not.toContain("outdated");
+  });
+
+  it("should keep bold style and outdated class together", () => {
+    mockUseDashboardStore.mockReturnValue({ query: "test@test.no" });
+
+    render(
+      <NotificationContactCell contact={mockContact} field="email" isOutdated />
+    );
+
+    const cell = screen.getByRole("cell");
+    expect(cell.className).toContain("outdated");
+    expect(cell.style.fontWeight).toMatch(/^(bold|700)$/);
+  });
 });
 
