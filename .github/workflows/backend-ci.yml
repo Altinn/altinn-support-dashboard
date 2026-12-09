@@ -20,7 +20,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: '10.x' # or your version
+          dotnet-version: '11.x' # or your version
 
       - name: Restore dependencies
         run: dotnet restore ./backend/src/altinn-support-dashboard.backend
