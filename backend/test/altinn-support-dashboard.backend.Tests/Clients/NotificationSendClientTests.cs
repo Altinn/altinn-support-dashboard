@@ -16,6 +16,7 @@ public class NotificationSendClientTests
     private const string TT02BaseAddress = "https://platform.tt02.altinn.no";
     private const string ProductionBaseAddress = "https://platform.altinn.no";
     private const string InstantEmailPath = "/notifications/api/v1/future/orders/instant/email";
+    private const string InstantSmsPath = "/notifications/api/v1/future/orders/instant/sms";
 
     private sealed class CapturedRequest
     {
@@ -116,6 +117,21 @@ public class NotificationSendClientTests
         }
     };
 
+    private static InstantSmsOrderRequest CreateSmsOrder() => new()
+    {
+        IdempotencyId = "idem-1",
+        SendersReference = "ref-1",
+        RecipientSms = new InstantRecipientSms
+        {
+            PhoneNumber = "+4799999999",
+            SmsSettings = new InstantSmsSettings
+            {
+                Sender = "Altinn",
+                Body = "Body"
+            }
+        }
+    };
+
     private const string SuccessBody = """
         {
           "notificationOrderId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -192,6 +208,7 @@ public class NotificationSendClientTests
         Assert.Equal("ref-1", result.Result.Notification.SendersReference);
         Assert.Equal(SuccessBody, result.ResponseBody);
         Assert.False(string.IsNullOrEmpty(result.RequestBody));
+        Assert.Equal("Content-Type: application/json", result.RequestHeader);
     }
 
     [Fact]
@@ -270,6 +287,87 @@ public class NotificationSendClientTests
         var (client, _, handler) = CreateClient(HttpStatusCode.OK, SuccessBody);
 
         await Assert.ThrowsAsync<BadRequestException>(() => client.SendInstantEmail(CreateOrder(), environmentName));
+
+        handler.Protected().Verify(
+            "SendAsync",
+            Times.Never(),
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("TT02", TT02BaseAddress, "tt02-api-key", "tt02-sub-key")]
+    [InlineData("Production", ProductionBaseAddress, "prod-api-key", "prod-sub-key")]
+    public async Task SendInstantSms_PostsToSmsEndpoint_WithConfigurationForGivenEnvironment(
+        string environmentName, string expectedBaseAddress, string expectedApiKey, string expectedSubKey)
+    {
+        var (client, captured, _) = CreateClient(HttpStatusCode.OK, SuccessBody);
+
+        await client.SendInstantSms(CreateSmsOrder(), environmentName);
+
+        Assert.Equal(HttpMethod.Post, captured.Method);
+        Assert.Equal(new Uri(expectedBaseAddress + InstantSmsPath), captured.Uri);
+        Assert.Equal(expectedApiKey, captured.ApiKey);
+        Assert.Equal(expectedSubKey, captured.SubscriptionKey);
+    }
+
+    [Fact]
+    public async Task SendInstantSms_SerializesOrderAsCamelCaseJson()
+    {
+        var (client, captured, _) = CreateClient(HttpStatusCode.OK, SuccessBody);
+
+        await client.SendInstantSms(CreateSmsOrder(), "TT02");
+
+        using var doc = JsonDocument.Parse(captured.Body);
+        var root = doc.RootElement;
+        Assert.Equal("idem-1", root.GetProperty("idempotencyId").GetString());
+        Assert.Equal("ref-1", root.GetProperty("sendersReference").GetString());
+
+        var sms = root.GetProperty("recipientSms");
+        Assert.Equal("+4799999999", sms.GetProperty("phoneNumber").GetString());
+        Assert.Equal(3600, sms.GetProperty("timeToLiveInSeconds").GetInt32());
+
+        var settings = sms.GetProperty("smsSettings");
+        Assert.Equal("Altinn", settings.GetProperty("sender").GetString());
+        Assert.Equal("Body", settings.GetProperty("body").GetString());
+    }
+
+    [Fact]
+    public async Task SendInstantSms_OnSuccess_ParsesResult()
+    {
+        var (client, _, _) = CreateClient(HttpStatusCode.Created, SuccessBody);
+
+        var result = await client.SendInstantSms(CreateSmsOrder(), "TT02");
+
+        Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        Assert.Null(result.Problem);
+        Assert.NotNull(result.Result);
+        Assert.Equal(Guid.Parse("3fa85f64-5717-4562-b3fc-2c963f66afa6"), result.Result!.NotificationOrderId);
+        Assert.Equal(Guid.Parse("4fa85f64-5717-4562-b3fc-2c963f66afa6"), result.Result.Notification!.ShipmentId);
+        Assert.Equal("Content-Type: application/json", result.RequestHeader);
+    }
+
+    [Fact]
+    public async Task SendInstantSms_OnError_ParsesProblemDetails()
+    {
+        var (client, _, _) = CreateClient(HttpStatusCode.BadRequest, ProblemBody);
+
+        var result = await client.SendInstantSms(CreateSmsOrder(), "TT02");
+
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Null(result.Result);
+        Assert.NotNull(result.Problem);
+        Assert.Equal(400, result.Problem!.Status);
+    }
+
+    [Theory]
+    [InlineData("mock")]
+    [InlineData("")]
+    public async Task SendInstantSms_WithUnsupportedEnvironment_ThrowsBadRequest(string environmentName)
+    {
+        var (client, _, handler) = CreateClient(HttpStatusCode.OK, SuccessBody);
+
+        await Assert.ThrowsAsync<BadRequestException>(() => client.SendInstantSms(CreateSmsOrder(), environmentName));
 
         handler.Protected().Verify(
             "SendAsync",

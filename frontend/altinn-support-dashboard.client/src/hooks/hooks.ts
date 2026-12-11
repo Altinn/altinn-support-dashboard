@@ -62,7 +62,7 @@ import { MaskinportenDelegation } from "../models/delegationModels";
 import {
   NotificationSendResponse,
 } from "../models/notificationSendModels";
-import { sendTestEmail, SendTestEmailArgs } from "../utils/notificationSendApi";
+import { sendTestEmail, SendTestEmailArgs, sendTestSms, SendTestSmsArgs } from "../utils/notificationSendApi";
 
 export function useUserDetails() {
   const [userName, setUserName] = useState("Du er ikke innlogget");
@@ -410,6 +410,22 @@ export const useSendTestEmail = () => {
     },
     onError: (err) => {
       toast.error(`Feil under sending av e-post: ${err.message}`);
+    },
+  });
+};
+
+export const useSendTestSms = () => {
+  return useMutation<NotificationSendResponse, Error, SendTestSmsArgs>({
+    mutationFn: sendTestSms,
+    onSuccess: (data) => {
+      if (data.result) {
+        toast.info("SMS sendt");
+      } else {
+        toast.error(`Bestillingen feilet: ${data.problem?.title ?? data.statusCode}`);
+      }
+    },
+    onError: (err) => {
+      toast.error(`Feil under sending av SMS: ${err.message}`);
     },
   });
 };
