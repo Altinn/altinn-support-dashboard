@@ -56,12 +56,37 @@ public static class CorrespondenceTelemetryExtensions
 
         if (request.Recipients is [var recipient])
         {
-            extra["recipientType"] = GetRecipientType(recipient);
-            extra["recipientHash"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(recipient)));
+            var recipientType = GetRecipientType(recipient);
+            extra["recipientType"] = recipientType;
+
+            switch (recipientType)
+            {
+                // Same key and same input (bare SSN) as the lookup/search events, so they can be joined
+                case "person":
+                    extra["ssnHash"] = Sha256Hex(GetIdentifier(recipient));
+                    break;
+                // Org numbers are logged in plain text by the other extensions too
+                case "organization":
+                    extra["orgNumber"] = GetIdentifier(recipient);
+                    break;
+                case "selfIdentified":
+                    extra["recipientHash"] = Sha256Hex(GetIdentifier(recipient));
+                    break;
+                default:
+                    extra["recipientHash"] = Sha256Hex(recipient);
+                    break;
+            }
         }
 
         return extra;
     }
+
+    private static string Sha256Hex(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    // Valid recipient URNs end with ":<identifier>" and the identifier never contains ':'
+    // (SSN/org number are digits, email and legacy username are validated to exclude it)
+    private static string GetIdentifier(string urn) => urn[(urn.LastIndexOf(':') + 1)..];
 
     private static string GetRecipientType(string urn) => urn switch
     {

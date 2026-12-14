@@ -152,13 +152,39 @@ namespace altinn_support_dashboard.backend.Tests.Controllers
             Assert.Equal("True", d["outcomeUnknown"]);
         }
 
+        [Fact]
+        public async Task Upload_PersonRecipient_LogsSsnHashOfBareSsn_MatchingOtherSsnEvents()
+        {
+            SetupServiceReturns(new CorrespondenceResponse { StatusCode = HttpStatusCode.OK });
+
+            await _controller.PostCorrespondenceUpload(RequestJson(PersonUrn), null);
+
+            var d = CapturedTelemetry();
+            Assert.Equal("person", d["recipientType"]);
+            Assert.Equal(Sha256Hex(Ssn), d["ssnHash"]);
+            Assert.False(d.ContainsKey("recipientHash"));
+            Assert.DoesNotContain(d.Values, v => v.Contains(Ssn));
+        }
+
+        [Fact]
+        public async Task Upload_OrganizationRecipient_LogsOrgNumber()
+        {
+            SetupServiceReturns(new CorrespondenceResponse { StatusCode = HttpStatusCode.OK });
+
+            await _controller.PostCorrespondenceUpload(RequestJson("urn:altinn:organization:identifier-no:123456789"), null);
+
+            var d = CapturedTelemetry();
+            Assert.Equal("organization", d["recipientType"]);
+            Assert.Equal("123456789", d["orgNumber"]);
+            Assert.False(d.ContainsKey("ssnHash"));
+            Assert.False(d.ContainsKey("recipientHash"));
+        }
+
         [Theory]
-        [InlineData("urn:altinn:person:identifier-no:12345678901", "person")]
-        [InlineData("urn:altinn:organization:identifier-no:123456789", "organization")]
-        [InlineData("urn:altinn:person:idporten-email:test@example.com", "selfIdentified")]
-        [InlineData("urn:altinn:person:legacy-selfidentified:testuser", "selfIdentified")]
-        [InlineData("not-a-urn", "invalid")]
-        public async Task Upload_ClassifiesRecipient_AndLogsHashInsteadOfRawValue(string recipient, string expectedType)
+        [InlineData("urn:altinn:person:idporten-email:test@example.com", "selfIdentified", "test@example.com")]
+        [InlineData("urn:altinn:person:legacy-selfidentified:testuser", "selfIdentified", "testuser")]
+        [InlineData("not-a-urn", "invalid", "not-a-urn")]
+        public async Task Upload_OtherRecipients_LogHashOfIdentifier(string recipient, string expectedType, string hashedPart)
         {
             SetupServiceReturns(new CorrespondenceResponse { StatusCode = HttpStatusCode.OK });
 
@@ -166,8 +192,9 @@ namespace altinn_support_dashboard.backend.Tests.Controllers
 
             var d = CapturedTelemetry();
             Assert.Equal(expectedType, d["recipientType"]);
-            Assert.Equal(Sha256Hex(recipient), d["recipientHash"]);
-            Assert.DoesNotContain(d.Values, v => v.Contains(recipient));
+            Assert.Equal(Sha256Hex(hashedPart), d["recipientHash"]);
+            Assert.False(d.ContainsKey("ssnHash"));
+            Assert.DoesNotContain(d.Values, v => v.Contains(hashedPart));
         }
     }
 }
