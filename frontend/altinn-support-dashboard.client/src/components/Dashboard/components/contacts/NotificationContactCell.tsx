@@ -6,11 +6,13 @@ import { NotificationAdresses } from "../../../../models/models";
 interface NotificationContactCellProps {
   contact: NotificationAdresses;
   field: keyof NotificationAdresses;
+  isOutdated?: boolean
 }
 
 const NotificationContactCell: React.FC<NotificationContactCellProps> = ({
   contact,
   field,
+  isOutdated
 }) => {
   const userInput = useDashboardStore((s) =>
     s.query.replace(/\s/g, "").toLowerCase().replace(/^00/, "+")
@@ -33,7 +35,10 @@ const NotificationContactCell: React.FC<NotificationContactCellProps> = ({
     : undefined;
 
   return (
-    <Table.Cell className={style["cellText"]} style={boldened}>
+    <Table.Cell 
+      className={`${style.cellText} ${isOutdated ? style.outdated : ""}`} 
+      style={boldened}
+    >
       {displayValue || ""}
     </Table.Cell>
   );

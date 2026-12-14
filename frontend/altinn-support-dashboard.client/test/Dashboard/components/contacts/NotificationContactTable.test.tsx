@@ -1,18 +1,24 @@
-import { beforeEach, describe, vi, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, vi, it, expect } from "vitest";
 import NotificationContactTable from "../../../../src/components/Dashboard/components/contacts/NotificationContactTable";
 import { NotificationAdresses } from "../../../../src/models/models";
 import { render, screen } from "@testing-library/react";
 
 
 
-vi.mock('../../../../src/components/Dashboard/utils/dateUtils', () => ({
-    formatDate: vi.fn((date: string) => date ? `Formatted: ${date}` : ''),
-}));
+vi.mock('../../../../src/components/Dashboard/utils/dateUtils', async (importOriginal) => {
+    const actual = await importOriginal<
+        typeof import('../../../../src/components/Dashboard/utils/dateUtils')
+    >();
+    return {
+        ...actual,
+        formatDate: vi.fn((date: string) => date ? `Formatted: ${date}` : ''),
+    };
+});
 
 vi.mock('../../../../src/components/Dashboard/components/contacts/NotificationContactCell', () => ({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    default: ({ contact, field }: any) => (
-        <td data-testid={`cell-${field}`}>
+    default: ({ contact, field, isOutdated }: any) => (
+        <td data-testid={`cell-${field}`} data-outdated={String(!!isOutdated)}>
             {contact[field] || 'N/A'}
         </td>
     ),
@@ -255,4 +261,81 @@ describe('NotificationContactTable', () => {
 
         expect(container.querySelector('td[colspan="2"]')).toBeInTheDocument();
     })
+
+    describe('outdated highlighting', () => {
+        const baseContact = {
+            phone: "12345678",
+            countryCode: "+47",
+            sourceOrgNumber: "123456789",
+            requestedOrgNumber: "123456789",
+        };
+
+        const mixedContacts: NotificationAdresses[] = [
+            {
+                ...baseContact,
+                notificationAddressId: 1,
+                email: "old@test.no",
+                lastChanged: "2025-06-06T10:00:00", // 18 months + 1 day
+            },
+            {
+                ...baseContact,
+                notificationAddressId: 2,
+                email: "fresh@test.no",
+                lastChanged: "2026-11-01T10:00:00",
+            },
+        ];
+
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ["Date"] });
+            vi.setSystemTime(new Date(2026, 11, 7, 12, 0, 0)); // 7 Dec 2026
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('should pass isOutdated to the cell based on lastChanged', () => {
+            render(
+                <NotificationContactTable
+                    title="E-post"
+                    field="email"
+                    changedField="lastChanged"
+                    contacts={mixedContacts}
+                />
+            );
+
+            const cells = screen.getAllByTestId('cell-email');
+            expect(cells[0]).toHaveAttribute('data-outdated', 'true');
+            expect(cells[1]).toHaveAttribute('data-outdated', 'false');
+        });
+
+        it('should apply outdated class to the date cell only for old addresses', () => {
+            render(
+                <NotificationContactTable
+                    title="E-post"
+                    field="email"
+                    changedField="lastChanged"
+                    contacts={mixedContacts}
+                />
+            );
+
+            expect(screen.getByText('Formatted: 2025-06-06T10:00:00').className).toContain('outdated');
+            expect(screen.getByText('Formatted: 2026-11-01T10:00:00').className).not.toContain('outdated');
+        });
+
+        it('should not mark an address that is exactly 18 months old', () => {
+            render(
+                <NotificationContactTable
+                    title="E-post"
+                    field="email"
+                    changedField="lastChanged"
+                    contacts={[
+                        { ...mixedContacts[0], lastChanged: "2025-06-07T10:00:00" },
+                    ]}
+                />
+            );
+
+            expect(screen.getByTestId('cell-email')).toHaveAttribute('data-outdated', 'false');
+        });
+    });
 })

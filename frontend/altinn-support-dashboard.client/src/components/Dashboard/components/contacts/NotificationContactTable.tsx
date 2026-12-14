@@ -1,5 +1,5 @@
 import React from "react";
-import { formatDate } from "../../utils/dateUtils";
+import { formatDate, isOlderThanMonths, OUTDATED_CONTACT_MONTHS } from "../../utils/dateUtils";
 import NotificationContactCell from "./NotificationContactCell";
 import { Table, Paragraph } from "@digdir/designsystemet-react";
 import styles from "../../styles/NotificationContactTable.module.css";
@@ -35,14 +35,25 @@ const NotificationContactTable: React.FC<ContactFieldTableProps> = ({
         </Table.Head>
         <Table.Body>
           {filteredContacts && filteredContacts.length > 0 ? (
-            filteredContacts.map((contact, index) => (
-              <Table.Row key={index}>
-                <NotificationContactCell contact={contact} field={field} />
-                <Table.Cell className={styles["cellText"]}>
-                  {formatDate(contact[changedField] as string)}
-                </Table.Cell>
-              </Table.Row>
-            ))
+            filteredContacts.map((contact, index) => {
+              const changed = contact[changedField] as string;
+              const isOutdated = isOlderThanMonths(changed, OUTDATED_CONTACT_MONTHS);
+
+              return (
+                <Table.Row key={index}>
+                  <NotificationContactCell
+                    contact={contact}
+                    field={field}
+                    isOutdated={isOutdated}
+                  />
+                  <Table.Cell
+                    className={`${styles.cellText} ${isOutdated ? styles.outdated : ""}`}
+                  >
+                    {formatDate(changed)}
+                  </Table.Cell>
+                </Table.Row>
+              );
+            })
           ) : (
             <Table.Row>
               <Table.Cell colSpan={2}>
