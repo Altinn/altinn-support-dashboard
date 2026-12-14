@@ -44,14 +44,16 @@ public static class CorrespondenceTelemetryExtensions
         telemetry.TrackSend(FeatureArea, "correspondence", userId, Environment, extra);
     }
 
-    // The recipient URN can contain a SNN, so only its type and a SHA-256 hash are logged
+    // The recipient URN can contain an SSN, so the raw URN is never logged: person recipients
+    // get an ssnHash of the bare SSN (matching the lookup/search events), organizations their
+    // org number, and others a SHA-256 hash of the identifier
     private static Dictionary<string, string> BuildRequestProperties(CorrespondenceUploadRequest request)
     {
         var extra = new Dictionary<string, string>
         {
-          { "resourceType", request.Correspondence.ResourceType },
-          { "attachmentCount", (request.AttachmentData?.Count ?? 0).ToString() },
-          { "existingAttachmentCount", (request.ExistingAttachments?.Count ?? 0).ToString()}
+            { "resourceType", request.Correspondence.ResourceType },
+            { "attachmentCount", (request.AttachmentData?.Count ?? 0).ToString() },
+            { "existingAttachmentCount", (request.ExistingAttachments?.Count ?? 0).ToString()}
         };
 
         if (request.Recipients is [var recipient])
@@ -96,7 +98,7 @@ public static class CorrespondenceTelemetryExtensions
         _ => "invalid"
     };
 
-    // Altinn return { "correspondences": [ { "correspondenceId": "..." } ], ... }
+    // Altinn returns { "correspondences": [ { "correspondenceId": "..." } ], ... }
     private static List<string> ExtractCorrespondenceIds(string? body)
     {
         var ids = new List<string>();
