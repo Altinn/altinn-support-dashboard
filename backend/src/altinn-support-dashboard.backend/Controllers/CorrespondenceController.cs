@@ -1,6 +1,8 @@
 
 using System.Text.Json;
 using altinn_support_dashboard.Server.Models.correspondence;
+using altinn_support_dashboard.Server.Services;
+using altinn_support_dashboard.Server.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Security;
@@ -17,12 +19,16 @@ namespace AltinnSupportDashboard.Controllers;
 public class CorrespondenceController : ControllerBase
 {
     private readonly ICorrespondenceService _service;
+    private readonly ITelemetryService _telemetryService;
 
 
-    public CorrespondenceController(ICorrespondenceService service)
+    public CorrespondenceController(ICorrespondenceService service, ITelemetryService telemetryService)
     {
         _service = service;
+        _telemetryService = telemetryService;
     }
+
+    private string CurrentUserId => User.Identity?.Name ?? "unknown";
 
 
     /// <summary>
@@ -51,8 +57,19 @@ public class CorrespondenceController : ControllerBase
         ) ?? throw new BadRequestException("Invalid request payload");
 
         request.AttachmentData = await MapAttachments(attachments);
-        var response = await _service.UploadCorrespondence(request);
 
+        CorrespondenceResponse response;
+        try
+        {
+            response = await _service.UploadCorrespondence(request);
+        }
+        catch (Exception ex)
+        {
+            _telemetryService.TrackCorrespondenceFailed(request, ex, CurrentUserId);
+            throw;
+        }
+
+        _telemetryService.TrackCorrespondenceSent(request, response, CurrentUserId);
         return Ok(response);
     }
 
