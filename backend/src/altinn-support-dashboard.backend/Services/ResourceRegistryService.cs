@@ -67,6 +67,7 @@ public class ResourceRegistryService : IResourceRegistryService
 
     // Resource titles contain repeated/no-break spaces, typographic dashes and quotes, and soft hyphens.
     // IgnoreSymbols skips whitespace and punctuation entirely, so none of these affect the match.
+    // The frontend mirrors this in src/utils/searchUtils.ts (matchesSearch); keep the two in sync.
     private static bool ContainsIgnoringTypography(string? source, string query) =>
         source != null && CultureInfo.InvariantCulture.CompareInfo.IndexOf(
             source, query, CompareOptions.IgnoreCase | CompareOptions.IgnoreSymbols) >= 0;
