@@ -1,7 +1,9 @@
 using System.Net;
+using System.Reflection;
 using System.Security.Claims;
 using altinn_support_dashboard.Server.Services.Interfaces;
 using AltinnSupportDashboard.Controllers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -526,6 +528,30 @@ namespace altinn_support_dashboard.backend.Tests.Controllers
                 .Single();
 
             Assert.Equal(RateLimitPolicies.NotificationSend, attribute.PolicyName);
+        }
+
+        // Access
+
+        private static string?[] AuthorizePolicies(MemberInfo member) =>
+            member.GetCustomAttributes<AuthorizeAttribute>(false).Select(a => a.Policy).ToArray();
+
+        // The controller unit tests don't go through [Authorize], so check the attribute directly
+        [Fact]
+        public void SendTestSms_RequiresCoreInternalRole()
+        {
+            var method = typeof(NotificationSendController).GetMethod(nameof(NotificationSendController.SendTestSms))!;
+
+            Assert.Contains(AzureRoles.CoreInternal, AuthorizePolicies(method));
+        }
+
+        [Fact]
+        public void SendTestEmail_IsNotRestrictedToCoreInternal()
+        {
+            var controller = typeof(NotificationSendController);
+            var method = controller.GetMethod(nameof(NotificationSendController.SendTestEmail))!;
+
+            Assert.DoesNotContain(AzureRoles.CoreInternal, AuthorizePolicies(controller));
+            Assert.DoesNotContain(AzureRoles.CoreInternal, AuthorizePolicies(method));
         }
     }
 }

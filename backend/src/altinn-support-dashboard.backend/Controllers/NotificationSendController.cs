@@ -36,6 +36,8 @@ public class NotificationSendController : ControllerBase
             (idempotencyId, sendersReference) => _service.SendTestEmail(request, environmentName, idempotencyId, sendersReference));
 
     [HttpPost("sms")]
+    // SMS costs money and uses up quota, so it's for Core.Internal only for now. Email keeps the class-level access
+    [Authorize(AzureRoles.CoreInternal)]
     [EnableRateLimiting(RateLimitPolicies.NotificationSend)]
     public Task<IActionResult> SendTestSms([FromRoute] string environmentName, [FromBody] NotificationSendSmsRequest request) =>
         SendTest(environmentName, request.IdempotencyId, "testSms", "SMS-en",

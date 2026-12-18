@@ -142,9 +142,11 @@ public class NotificationSendServiceTests
     [InlineData("  +47 999 99 999  ", "+4799999999")]
     [InlineData("+46701234567", "+46701234567")]
     [InlineData("0046701234567", "+46701234567")]
+    [InlineData("+47 41 23 45 67", "+4741234567")]     // 4xx mobile series
+    [InlineData("٩٩٩٩٩٩٩٩", "+4799999999")]             // Unicode digits are sent upstream as ASCII
     [InlineData("99\t999 999", "+4799999999")]
     [InlineData("00 47 999 99 999", "+4799999999")]
-    public async Task SendTestSms_NormalizesPhoneNumberToInternationalFormat(string input, string expected)
+    public async Task SendTestSms_SendsLibphonenumberE164Format(string input, string expected)
     {
         await _service.SendTestSms(new NotificationSendSmsRequest { PhoneNumber = input }, EnvironmentName, IdempotencyId, SendersReference);
 
@@ -157,18 +159,21 @@ public class NotificationSendServiceTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    [InlineData("1234567")]
     [InlineData("abcdefgh")]
-    [InlineData("9999-9999")]
-    [InlineData("+1234567890123456")]
-    [InlineData("46701234567")]
+    [InlineData("1234567")]            // too short to be local, and no country code
     [InlineData("123456789")]
-    [InlineData("00123456")]
-    [InlineData("+479999999")]     // 7 digits after +47
-    [InlineData("+47999999999")]   // 9 digits after +47
-    [InlineData("00479999999")]    // 00 form, 7 digits
-    [InlineData("000123456789")]   // becomes +0123456789, country code can't start with 0
-    [InlineData("+0123456789")]
+    [InlineData("9999-9999")]          // no country code, and not 8 bare digits
+    [InlineData("46701234567")]        // foreign number without + or 00
+    [InlineData("+4712345678")]        // right length, but not a Norwegian number series (Notifications returns 400)
+    [InlineData("12345678")]           // becomes +4712345678
+    [InlineData("4712345678")]         // becomes +4712345678
+    [InlineData("+479999999")]         // too short for Norway
+    [InlineData("+47999999999")]       // too long for Norway
+    [InlineData("00479999999")]
+    [InlineData("00123456")]           // +1 with too few digits
+    [InlineData("+1234567890123456")]
+    [InlineData("+0123456789")]        // no country code 0
+    [InlineData("000123456789")]
     public async Task SendTestSms_WithInvalidPhoneNumber_ThrowsBadRequest(string phoneNumber)
     {
         var request = new NotificationSendSmsRequest { PhoneNumber = phoneNumber };

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSendTestEmail, useSendTestSms } from "../hooks/hooks";
+import { useAuthDetails } from "../hooks/azureAuthHooks";
+import { AuthUtils } from "../utils/authUtils";
 import { useAppStore } from "../stores/Appstore";
 import { NotificationSendResponse } from "../models/notificationSendModels";
 import { Alert, Button, Heading, Paragraph, ToggleGroup } from "@digdir/designsystemet-react";
@@ -13,22 +15,11 @@ import classes from "./styles/CorrespondencePage.module.css";
 type Channel = "email" | "sms";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Same normalization as NotificationSendService.ToInternationalPhoneNumber in the backend,
-// so the button is only enabled for numbers the backend accepts
-const toInternationalPhoneNumber = (value: string): string | null => {
-    let number = value.replace(/\s/g, "");
-    if (number.startsWith("00")) number = "+" + number.slice(2);
-
-    if (/^\d{8}$/.test(number)) number = "+47" + number; // local Norwegian number
-    else if (/^47\d{8}$/.test(number)) number = "+" + number; // Norwegian country code without +
-
-    // Norwegian numbers are always 8 digits after +47
-    if (number.startsWith("+47")) return /^\+47\d{8}$/.test(number) ? number : null;
-
-    // Country codes never start with 0
-    return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
-};
-
+// Rough check only: the backend validates with libphonenumber (like Notifications) and returns 400 if Notifications would reject the number
+const PHONE_CHARS_REGEX = /^\+?[\d\s]+$/;
+const MIN_PHONE_DIGITS = 8;
+const isPlausiblePhoneNumber = (value: string) => 
+    PHONE_CHARS_REGEX.test(value) && value.replace(/\D/g, "").length >= MIN_PHONE_DIGITS;
 const MESSAGE_BODY = "Dette er en varslingstest fra Altinn.\nDenne meldingen kan ikke besvares.";
 
 const CHANNELS = {
@@ -49,7 +40,7 @@ const CHANNELS = {
         heading: "Send test SMS",
         label: "Mobilnummer",
         invalidText: "Ugyldig mobilnummer",
-        isValid: (value: string) => toInternationalPhoneNumber(value) !== null,
+        isValid: isPlausiblePhoneNumber,
         subject: undefined as string | undefined,
         warning: "Du kommer til å sende denne SMS-en til en ekte mottaker hvis nummeret eksisterer",
         buttonText: "Send SMS",
@@ -87,9 +78,14 @@ export const NotificationSendPage = () => {
     const emailPost = useSendTestEmail();
     const smsPost = useSendTestSms();
     const environment = useAppStore((state) => state.environment);
+    const authDetails = useAuthDetails();
+    // SMS is Core.Internal only (the backend returns 403 otherwise)
+    const canSendSms = AuthUtils.hasInternalCoreRoles(authDetails.data);
 
     const [channel, setChannel] = useState<Channel>(loadStoredChannel);
-    const config = CHANNELS[channel];
+    // A user without SMS access can still have "sms" stored from an earlier visit
+    const activeChannel: Channel = canSendSms ? channel : "email";
+    const config = CHANNELS[activeChannel];
 
     // The recipient (email or phone number) is personal data, so it is never stored.
     const [recipient, setRecipient] = useState<string>("");
@@ -97,6 +93,8 @@ export const NotificationSendPage = () => {
     const [response, setResponse] = useState<NotificationSendResponse | undefined>(
         () => loadStoredResponse(channel)
     );
+    // Don't show a stored SMS response under email after falling back
+    const shownResponse = activeChannel === channel ? response : undefined;
 
     // One key per intended send. Reused when trying again after an error,
     // so Notifications doesn't send the same message twice
@@ -129,7 +127,7 @@ export const NotificationSendPage = () => {
 
         try {
             const result =
-                channel === "email"
+                activeChannel === "email"
                     ? await emailPost.mutateAsync({
                           environment,
                           request: { emailAddress: value, idempotencyId },
@@ -164,16 +162,19 @@ export const NotificationSendPage = () => {
 
             <div className={classes.container}>
                 <div className={classes.formContainer}>
-                    <ToggleGroup
-                        value={channel}
-                        data-toggle-group="Varslingskanal"
-                        onChange={handleChannelChange}
-                        data-size="sm"
-                    >
-                        {/* Locked while sending, so the result can't end up under the other channel */}
-                        <ToggleGroup.Item value="email" disabled={isPending}>E-post</ToggleGroup.Item>
-                        <ToggleGroup.Item value="sms" disabled={isPending}>SMS</ToggleGroup.Item>
-                    </ToggleGroup>
+                    {/* Email is the only channel without SMS access, so there is nothing to choose */}
+                    {canSendSms && (
+                        <ToggleGroup
+                            value={channel}
+                            data-toggle-group="Varslingskanal"
+                            onChange={handleChannelChange}
+                            data-size="sm"
+                        >
+                            {/* Locked while sending, so the result can't end up under the other channel */}
+                            <ToggleGroup.Item value="email" disabled={isPending}>E-post</ToggleGroup.Item>
+                            <ToggleGroup.Item value="sms" disabled={isPending}>SMS</ToggleGroup.Item>
+                        </ToggleGroup>
+                    )}
 
                     <MessageInputField
                         className={classes.messageField}
@@ -207,14 +208,14 @@ export const NotificationSendPage = () => {
                 </div>
 
                 <div className={classes.responseContainer}>
-                    {response && (
+                    {shownResponse && (
                         <div>
-                            <ResponseStatusCode statuscode={response.statusCode} />
+                            <ResponseStatusCode statuscode={shownResponse.statusCode} />
                             <NotificationSendSummary
-                                response={response}
+                                response={shownResponse}
                                 successTitle={config.successTitle}
                             />
-                            <CorrespondenceResponseField responseData={response} />
+                            <CorrespondenceResponseField responseData={shownResponse} />
                         </div>
                     )}
                 </div>
