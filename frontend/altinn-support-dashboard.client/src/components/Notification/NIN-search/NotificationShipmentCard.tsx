@@ -1,7 +1,7 @@
 import { Alert, Card, Paragraph, Table } from "@digdir/designsystemet-react";
 import { NotificationShipmentResponse } from "../../../models/notificationModels";
 import styles from "./NotificationShipmentCard.module.css";
-import { colorMap } from "../notificationColorMap";
+import { getStatusColor } from "../notificationColorMap";
 import { EntityLink } from "../../EntityLink";
 import { LinkButton } from "../../LinkButton";
 import { getOrgName } from "../../../utils/orgCode";
@@ -103,7 +103,7 @@ const NotificationShipmentCard: React.FC<NotificationShipemntCardProps> = ({
               <Table.Cell>
                 <Alert
                   data-color={
-                    colorMap[attempt?.result?.toLowerCase() ?? ""] ?? "info"
+                    getStatusColor(attempt?.result ?? "") ?? "info"
                   }
                   data-size="sm"
                 >

@@ -1,4 +1,6 @@
-export const colorMap: Record<string, "success" | "danger" | "warning" | "info"> = {
+type StatusColor = "info" | "success" | "warning" | "danger";
+
+export const colorMap: Record<string, StatusColor> = {
   registered: "info",
   processing: "info",
   completed: "success",
@@ -8,23 +10,13 @@ export const colorMap: Record<string, "success" | "danger" | "warning" | "info">
   new: "info",
   sending: "info",
   sent: "success",
+  succeeded: "success",
   accepted: "warning",
   delivered: "success",
-  failed: "danger",
-  failed_invalidrecipient: "danger",
-  failed_recipientreserved: "danger",
-  failed_barredreceiver: "danger",
-  failed_deleted: "danger",
-  failed_expired: "danger",
-  failed_undelivered: "danger",
-  failed_recipientnotidentified: "danger",
-  failed_rejected: "danger",
-  succeeded: "success",
-  failed_invalidformat: "danger",
-  failed_suppressedrecipient: "danger",
-  failed_transienterror: "danger",
-  failed_bounced: "danger",
-  failed_filteredspam: "danger",
-  failed_quarantined: "danger",
-  failed_ttl: "danger",
 };
+
+export const getStatusColor = (status?: string | null): StatusColor => {
+  const key =status?.toLowerCase() ?? "";
+  if (key.startsWith("failed")) return "danger";
+  return colorMap[key] ?? "info";
+}

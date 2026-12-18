@@ -1,6 +1,6 @@
 import { Alert, Card, Paragraph, Table } from "@digdir/designsystemet-react";
 import { NotificationLog } from "../../models/notificationModels";
-import { colorMap } from "./notificationColorMap";
+import { getStatusColor } from "./notificationColorMap";
 import style from "./styles/NotificationLogList.module.css";
 
 
@@ -8,7 +8,7 @@ type NotificationLogListProps = {
     entries: NotificationLog[]
 };
 
-const getColor = (status: string) => colorMap[status.toLowerCase()] ?? "info";
+const getColor = (status: string) => getStatusColor(status) ?? "info";
 
 const NotificationLogList: React.FC<NotificationLogListProps> = ({ entries }) => (
     <div className={style.list}>
