@@ -21,7 +21,7 @@ Altinn support dashboard was built to give ABS and servicedesk a modern and effi
 
 ## Technologies
 
-- **Backend**: .NET 10, C#, ASP.NET Core Web API
+- **Backend**: .NET 11, C#, ASP.NET Core Web API
 - **Frontend**: React 19, TypeScript, Vite
 - **Testing**: xUnit (backend), Vitest and Playwright (frontend)
 - **CI/CD**: GitHub Actions
@@ -34,7 +34,7 @@ Altinn support dashboard was built to give ABS and servicedesk a modern and effi
 
 ### Prerequisites
 Before you start, make sure you have the following installed:
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Node.js (LTS version)](https://nodejs.org/)
 - [npm (comes with Node.js)](https://www.npmjs.com/)
 - [Git](https://git-scm.com/)
