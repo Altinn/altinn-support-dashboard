@@ -8,6 +8,7 @@ using Models.notifications;
 public class NotificationSendClient : INotificationSendClient
 {
     private const string InstantEmailUrl = "notifications/api/v1/future/orders/instant/email";
+    private const string InstantSmsUrl = "notifications/api/v1/future/orders/instant/sms";
 
     private readonly IHttpClientFactory _clientFactory;
     private readonly Configuration _configuration;
@@ -29,14 +30,20 @@ public class NotificationSendClient : INotificationSendClient
         _logger = logger;
     }
 
-    public async Task<NotificationSendResponse> SendInstantEmail(InstantEmailOrderRequest order, string environmentName)
+    public Task<NotificationSendResponse> SendInstantEmail(InstantEmailOrderRequest order, string environmentName) =>
+        SendInstantOrder(order, InstantEmailUrl, "email", environmentName);
+    
+    public Task<NotificationSendResponse> SendInstantSms(InstantSmsOrderRequest order, string environmentName) =>
+        SendInstantOrder(order, InstantSmsUrl, "SMS", environmentName);
+
+    private async Task<NotificationSendResponse> SendInstantOrder<TOrder>(TOrder order, string url, string channel, string environmentName)
     {
         var config = GetEnvironmentConfiguration(environmentName);
         var client = _clientFactory.CreateClient(environmentName);
         client.Timeout = TimeSpan.FromSeconds(config.Timeout);
 
         var requestBody = JsonSerializer.Serialize(order, _json);
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(config.BaseAddressAltinn3), InstantEmailUrl))
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(config.BaseAddressAltinn3), url))
         {
             Content = new StringContent(requestBody, Encoding.UTF8, "application/json")
         };
@@ -61,14 +68,13 @@ public class NotificationSendClient : INotificationSendClient
 
         if (response.IsSuccessStatusCode)
         {
-            result.Result = TryDeserialize<InstantEmailOrderResult>(responseBody);
+            result.Result = TryDeserialize<InstantOrderResult>(responseBody);
         }
         else
         {
-            _logger.LogWarning("Instant email order failed in environment {EnvironmentName} with status code {StatusCode}", environmentName, response.StatusCode);
+            _logger.LogWarning("Instant {Channel} order failed in environment {EnvironmentName} with status code {StatusCode}", channel, environmentName, response.StatusCode);
             result.Problem = TryDeserialize<NotificationProblem>(responseBody);
         }
-
         return result;
     }
 

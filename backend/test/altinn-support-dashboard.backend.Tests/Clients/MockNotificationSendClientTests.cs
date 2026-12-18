@@ -107,4 +107,51 @@ public class MockNotificationSendClientTests
             ItExpr.IsAny<HttpRequestMessage>(),
             ItExpr.IsAny<CancellationToken>());
     }
+
+    private static InstantSmsOrderRequest CreateSmsOrder() => new()
+    {
+        SendersReference = "ref-1",
+        RecipientSms = new InstantRecipientSms { PhoneNumber = "+4799999999" }
+    };
+
+    [Theory]
+    [InlineData("mock")]
+    [InlineData("MOCK")]
+    public async Task SendInstantSms_InMockEnvironment_ReturnsFakeSuccess_WithoutHttpCall(string environmentName)
+    {
+        var (client, handler) = CreateClient();
+
+        var result = await client.SendInstantSms(CreateSmsOrder(), environmentName);
+
+        Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        Assert.Null(result.Problem);
+        Assert.NotNull(result.Result);
+        Assert.NotEqual(Guid.Empty, result.Result!.NotificationOrderId);
+        Assert.NotEqual(Guid.Empty, result.Result.Notification!.ShipmentId);
+        Assert.Equal("ref-1", result.Result.Notification.SendersReference);
+        // System.Text.Json escapes "+" as + by default, so match the digits only
+        Assert.Contains("4799999999", result.RequestBody);
+        Assert.Contains("notificationOrderId", result.ResponseBody);
+
+        handler.Protected().Verify(
+            "SendAsync",
+            Times.Never(),
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendInstantSms_InRealEnvironment_DelegatesToInnerClient()
+    {
+        var (client, handler) = CreateClient();
+
+        var result = await client.SendInstantSms(CreateSmsOrder(), "TT02");
+
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        handler.Protected().Verify(
+            "SendAsync",
+            Times.Once(),
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>());
+    }
 }

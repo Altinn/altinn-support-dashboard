@@ -9,7 +9,7 @@ using Security;
 namespace AltinnSupportDashboard.Controllers;
 
 /// <summary>
-/// Send test notifications (instant email)
+/// Send test notifications (instant email and SMS)
 /// </summary>
 [ApiController]
 [Route("api/{environmentName}/notification-send")]
@@ -31,21 +31,36 @@ public class NotificationSendController : ControllerBase
 
     [HttpPost("email")]
     [EnableRateLimiting(RateLimitPolicies.NotificationSend)]
-    public async Task<IActionResult> SendTestEmail([FromRoute] string environmentName, [FromBody] NotificationSendRequest request)
+    public Task<IActionResult> SendTestEmail([FromRoute] string environmentName, [FromBody] NotificationSendRequest request) =>
+        SendTest(environmentName, request.IdempotencyId, "testEmail", "e-posten",
+            (idempotencyId, sendersReference) => _service.SendTestEmail(request, environmentName, idempotencyId, sendersReference));
+
+    [HttpPost("sms")]
+    [EnableRateLimiting(RateLimitPolicies.NotificationSend)]
+    public Task<IActionResult> SendTestSms([FromRoute] string environmentName, [FromBody] NotificationSendSmsRequest request) =>
+        SendTest(environmentName, request.IdempotencyId, "testSms", "SMS-en",
+            (idempotencyId, sendersReference) => _service.SendTestSms(request, environmentName, idempotencyId, sendersReference));
+
+    private async Task<IActionResult> SendTest(
+        string environmentName,
+        string? requestedIdempotencyId,
+        string eventName,
+        string messageName,
+        Func<string, string, Task<NotificationSendResponse>> send)
     {
-        var idempotencyId = ResolveIdempotencyId(request.IdempotencyId);
-        // Generated here so both success and failure events can be traced to the order in Altinn, 
+        var idempotencyId = ResolveIdempotencyId(requestedIdempotencyId);
+        // Generated here so both success and failure events can be traced to the order in Altinn,
         // even when we never get a response (e.g. timeout)
         var sendersReference = $"asd-test-{idempotencyId}";
 
         NotificationSendResponse response;
         try
         {
-            response = await _service.SendTestEmail(request, environmentName, idempotencyId, sendersReference);
-
-        } catch (Exception ex)
+            response = await send(idempotencyId, sendersReference);
+        }
+        catch (Exception ex)
         {
-            _telemetryService.TrackTestEmailFailed(ex, sendersReference, CurrentUserId, environmentName);
+            _telemetryService.TrackTestNotificationFailed(eventName, ex, sendersReference, CurrentUserId, environmentName);
 
             // Timeout or dropped connection: Altinn may have already accepted the order
             // Retrying is safe because the frontend sends the same key again
@@ -53,13 +68,13 @@ public class NotificationSendController : ControllerBase
             {
                 return StatusCode(StatusCodes.Status504GatewayTimeout, new
                 {
-                    message = "Vi fikk ikke bekreftet at e-posten ble sendt. Det er trygt å prøve igjen."
+                    message = $"Vi fikk ikke bekreftet at {messageName} ble sendt. Det er trygt å prøve igjen."
                 });
             }
             throw;
         }
-        
-        _telemetryService.TrackTestEmailSent(response, sendersReference, CurrentUserId, environmentName);
+
+        _telemetryService.TrackTestNotificationSent(eventName, response, sendersReference, CurrentUserId, environmentName);
         return Ok(response);
     }
 

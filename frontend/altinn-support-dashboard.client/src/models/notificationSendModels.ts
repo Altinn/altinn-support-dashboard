@@ -3,7 +3,12 @@ export interface NotificationSendRequest {
     idempotencyId?: string;
 }
 
-export interface InstantEmailOrderResult {
+export interface NotificationSendSmsRequest {
+    phoneNumber: string;
+    idempotencyId?: string;
+}
+
+export interface InstantOrderResult {
     notificationOrderId: string;
     notification?: {
         shipmentId: string;
@@ -28,6 +33,6 @@ export interface NotificationSendResponse {
     requestBody: string;
     // HttpStatusCode enum on the backend, serialized as a number
     statusCode: number;
-    result?: InstantEmailOrderResult;
+    result?: InstantOrderResult;
     problem?: NotificationProblem;
 }

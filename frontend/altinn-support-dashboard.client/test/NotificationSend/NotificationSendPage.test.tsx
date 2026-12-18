@@ -2,14 +2,19 @@
  * @vitest-environment jsdom
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event/dist/cjs/setup/index.js";
+import { MemoryRouter } from "react-router-dom";
 import { NotificationSendPage } from "../../src/pages/NotificationSendPage";
-import { useSendTestEmail } from "../../src/hooks/hooks";
+import { useSendTestEmail, useSendTestSms } from "../../src/hooks/hooks";
 import { useAppStore } from "../../src/stores/Appstore";
+
+// The response summary links to the shipment search, so the page needs a router
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
 
 vi.mock("../../src/hooks/hooks", () => ({
   useSendTestEmail: vi.fn(),
+  useSendTestSms: vi.fn(),
 }));
 
 const mockHook = (mutateAsync = vi.fn(), isPending = false) => {
@@ -20,16 +25,31 @@ const mockHook = (mutateAsync = vi.fn(), isPending = false) => {
   return mutateAsync;
 };
 
-// The email address is the only input on the page
+const mockSmsHook = (mutateAsync = vi.fn(), isPending = false) => {
+  vi.mocked(useSendTestSms).mockReturnValue({
+    mutateAsync,
+    isPending,
+  } as unknown as ReturnType<typeof useSendTestSms>);
+  return mutateAsync;
+};
+
+// The recipient field is the only text input on the page
 const getEmailField = () => screen.getByRole("textbox");
+const getPhoneField = () => screen.getByRole("textbox");
 
 const sendButton = () => screen.getByRole("button", { name: /Send e-post/i });
+const sendSmsButton = () => screen.getByRole("button", { name: /Send SMS/i });
+
+const switchToSms = () => userEvent.click(screen.getByText("SMS"));
 
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   sessionStorage.clear();
   useAppStore.setState({ environment: "TT02" });
+  // Both hooks are always called by the page
+  mockHook();
+  mockSmsHook();
 });
 
 describe("NotificationSendPage", () => {
@@ -217,5 +237,181 @@ describe("NotificationSendPage", () => {
     expect(sendButton()).toBeInTheDocument();
     expect(screen.queryByText("Validation failed")).not.toBeInTheDocument();
     expect(sessionStorage.getItem("notifSendResponse")).toBeNull();
+  });
+
+  describe("SMS", () => {
+    it("should show phone field and SMS button, and hide the message title", async () => {
+      render(<NotificationSendPage />);
+
+      await switchToSms();
+
+      expect(screen.getByText("Mobilnummer")).toBeInTheDocument();
+      expect(sendSmsButton()).toBeDisabled();
+      expect(screen.queryByText("Varslingstest Altinn")).not.toBeInTheDocument();
+      expect(screen.getByText(/Dette er en varslingstest fra Altinn/)).toBeInTheDocument();
+      expect(screen.getByText(/SMS-en til en ekte mottaker/)).toBeInTheDocument();
+    });
+
+    // 46701234567 and 123456789: bare 9+ digits without + or 00 are rejected by the backend
+    // 00123456: becomes +123456, which is too short
+    // +479999999, +47999999999, 00479999999: Norwegian numbers need exactly 8 digits after +47
+    it.each([
+      "123",
+      "abcdefgh",
+      "9999-9999",
+      "46701234567",
+      "123456789",
+      "00123456",
+      "+479999999",
+      "+47999999999",
+      "00479999999",
+      "000123456789", // becomes +0123456789, country code can't start with 0
+      "+0123456789",
+    ])(
+      "should show error and keep button disabled for invalid number %s",
+      async (number) => {
+        render(<NotificationSendPage />);
+        await switchToSms();
+
+        await userEvent.type(getPhoneField(), number);
+
+        expect(screen.getByText("Ugyldig mobilnummer")).toBeInTheDocument();
+        expect(sendSmsButton()).toBeDisabled();
+      }
+    );
+
+    it.each([
+      "99999999",
+      "999 99 999",
+      "99 999 999",
+      "+4799999999",
+      "004799999999",
+      "4799999999",
+      "+46701234567",
+    ])(
+      "should enable button for valid number %s",
+      async (number) => {
+        render(<NotificationSendPage />);
+        await switchToSms();
+
+        await userEvent.type(getPhoneField(), number);
+
+        expect(screen.queryByText("Ugyldig mobilnummer")).not.toBeInTheDocument();
+        expect(sendSmsButton()).toBeEnabled();
+      }
+    );
+
+    it("should disable the channel toggle while a send is pending", () => {
+      mockHook(vi.fn(), true);
+      render(<NotificationSendPage />);
+
+      expect(screen.getByRole("radio", { name: "SMS" })).toBeDisabled();
+      expect(screen.getByRole("radio", { name: "E-post" })).toBeDisabled();
+    });
+
+    it("should enable the channel toggle when no send is pending", () => {
+      render(<NotificationSendPage />);
+
+      expect(screen.getByRole("radio", { name: "SMS" })).toBeEnabled();
+      expect(screen.getByRole("radio", { name: "E-post" })).toBeEnabled();
+    });
+
+    it("should open on SMS with its stored response when SMS was the last channel", () => {
+      sessionStorage.setItem("notifSendChannel", "sms");
+      sessionStorage.setItem(
+        "notifSendSmsResponse",
+        JSON.stringify({ statusCode: 400, problem: { title: "SMS problem" } })
+      );
+      render(<NotificationSendPage />);
+
+      expect(screen.getByText("Mobilnummer")).toBeInTheDocument();
+      expect(screen.getByText("SMS problem")).toBeInTheDocument();
+    });
+
+    it("should remember the selected channel", async () => {
+      render(<NotificationSendPage />);
+
+      await switchToSms();
+
+      expect(sessionStorage.getItem("notifSendChannel")).toBe("sms");
+    });
+
+    it("should fall back to email when the stored channel is not valid", () => {
+      sessionStorage.setItem("notifSendChannel", "fax");
+      render(<NotificationSendPage />);
+
+      expect(screen.getByText("E-postadresse")).toBeInTheDocument();
+    });
+
+    it("should clear the input when switching channel", async () => {
+      render(<NotificationSendPage />);
+
+      await userEvent.type(getEmailField(), "test@example.com");
+      await switchToSms();
+
+      expect(getPhoneField()).toHaveValue("");
+    });
+
+    it("should call the SMS mutation with environment and trimmed phone number only", async () => {
+      const emailMutate = mockHook();
+      const smsMutate = mockSmsHook(vi.fn().mockResolvedValue({ statusCode: 201 }));
+      useAppStore.setState({ environment: "PROD" });
+      render(<NotificationSendPage />);
+      await switchToSms();
+
+      await userEvent.type(getPhoneField(), "  99999999  ");
+      await userEvent.click(sendSmsButton());
+
+      expect(smsMutate).toHaveBeenCalledWith({
+        environment: "PROD",
+        request: {
+          phoneNumber: "99999999",
+          idempotencyId: expect.any(String),
+        },
+      });
+      expect(emailMutate).not.toHaveBeenCalled();
+    });
+
+    it("should show SMS summary and store the response under its own key without requestBody", async () => {
+      const response = {
+        responseBody: "{}",
+        responseHeader: "",
+        requestHeader: "",
+        requestBody: JSON.stringify({ recipientSms: { phoneNumber: "+4799999999" } }),
+        statusCode: 201,
+        result: { notificationOrderId: "order-sms" },
+      };
+      mockSmsHook(vi.fn().mockResolvedValue(response));
+      render(<NotificationSendPage />);
+      await switchToSms();
+
+      await userEvent.type(getPhoneField(), "99999999");
+      await userEvent.click(sendSmsButton());
+
+      expect(await screen.findByText("SMS bestilt")).toBeInTheDocument();
+      const stored = sessionStorage.getItem("notifSendSmsResponse");
+      expect(stored).not.toBeNull();
+      expect(stored).not.toContain("99999999");
+      expect(sessionStorage.getItem("notifSendResponse")).toBeNull();
+    });
+
+    it("should show each channel's own stored response when switching", async () => {
+      sessionStorage.setItem(
+        "notifSendResponse",
+        JSON.stringify({ statusCode: 400, problem: { title: "Email problem" } })
+      );
+      sessionStorage.setItem(
+        "notifSendSmsResponse",
+        JSON.stringify({ statusCode: 400, problem: { title: "SMS problem" } })
+      );
+      render(<NotificationSendPage />);
+
+      expect(screen.getByText("Email problem")).toBeInTheDocument();
+
+      await switchToSms();
+
+      expect(screen.getByText("SMS problem")).toBeInTheDocument();
+      expect(screen.queryByText("Email problem")).not.toBeInTheDocument();
+    });
   });
 });
