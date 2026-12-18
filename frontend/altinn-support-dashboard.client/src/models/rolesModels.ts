@@ -4,11 +4,17 @@ export interface AuthorizedInstanceDto {
   instanceRef?: string;
 }
 
+export interface AuthorizedResourceDto {
+  identifier: string;
+  name: string;
+}
+
 export interface RolesAndRights {
   name: string;
   organizationnumber: string;
   authorizedAccessPackages?: string[];
   authorizedResources?: string[];
+  authorizedResourceDetails?: AuthorizedResourceDto[];
   authorizedRoles?: string[];
   authorizedInstances?: AuthorizedInstanceDto[];
 }

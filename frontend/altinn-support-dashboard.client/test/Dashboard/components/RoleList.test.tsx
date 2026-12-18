@@ -11,6 +11,7 @@ vi.mock("@digdir/designsystemet-react", () => ({
     Row: ({ children }: { children: React.ReactNode }) => <tr>{children}</tr>,
     Cell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
   },
+  Paragraph: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
 }));
 
 
@@ -51,5 +52,23 @@ describe('RoleList', () => {
 
         expect(container.querySelector('tr')).toBeInTheDocument();
         expect(container.querySelectorAll('td').length).toBe(2);
+    });
+
+    it('should render the code under the name when a code is given', () => {
+        render(
+            <RoleList
+                roles={[{ name: 'Lese post fra SvarUt', code: 'ksdigi-svarut-post' }]}
+                type="Enkelrettighet"
+            />
+        );
+
+        expect(screen.getByText('Lese post fra SvarUt')).toBeInTheDocument();
+        expect(screen.getByText('ksdigi-svarut-post')).toBeInTheDocument();
+    });
+
+    it('should not render a code line for plain string roles', () => {
+        const { container } = render(<RoleList roles={['Admin']} type="ERole" />);
+
+        expect(container.querySelector('p')).not.toBeInTheDocument();
     });
 })

@@ -53,6 +53,11 @@ export interface XacmlAttribute {
     value?: string;
 }
 
+export interface ResourceListItem {
+    identifier: string;
+    title?: { nb?: string; nn?: string; en?: string };
+}
+
 export interface Altinn2Role {
     id: string;
     name: string;

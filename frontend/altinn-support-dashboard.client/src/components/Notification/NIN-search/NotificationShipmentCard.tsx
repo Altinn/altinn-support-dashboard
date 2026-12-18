@@ -5,6 +5,8 @@ import { colorMap } from "../notificationColorMap";
 import { EntityLink } from "../../EntityLink";
 import { LinkButton } from "../../LinkButton";
 import { getOrgName } from "../../../utils/orgCode";
+import { useAppStore } from "../../../stores/Appstore";
+import { useResourceNames } from "../../../hooks/hooks";
 
 type NotificationShipemntCardProps = {
   shipment: NotificationShipmentResponse;
@@ -19,6 +21,10 @@ const NotificationShipmentCard: React.FC<NotificationShipemntCardProps> = ({
   selectedChannels = [],
   onShipmentIdClick,
 }) => {
+  const environment = useAppStore((s) => s.environment);
+  const getResourceName = useResourceNames(environment);
+  const resourceName = getResourceName(shipment.resourceId);
+
   const deliveryAttempts = (shipment.deliveryAttempts ?? []).filter(
     (attempt) =>
       (selectedResults.length === 0 ||
@@ -46,15 +52,21 @@ const NotificationShipmentCard: React.FC<NotificationShipemntCardProps> = ({
       </Paragraph>
       <Paragraph className={styles.paragraph}>
         <strong>Resource:</strong>{" "}
-        {shipment.resourceId ? (
-          <EntityLink
-            to="/resourcesearch"
-            state={{ resourceId: shipment.resourceId }}
-          >
-            {shipment.resourceId}
-          </EntityLink>
-        ) : (
-          shipment.resourceId
+        {shipment.resourceId && (
+          <>
+            <EntityLink
+              to="/resourcesearch"
+              state={{ resourceId: shipment.resourceId }}
+            >
+              {resourceName ?? shipment.resourceId}
+            </EntityLink>
+            {resourceName && (
+              <span style={{ color: "var(--ds-color-text-subtle)" }}>
+                {" "}
+                {shipment.resourceId}
+              </span>
+            )}
+          </>
         )}
       </Paragraph>
       <Paragraph className={styles.paragraph}>

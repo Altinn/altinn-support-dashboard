@@ -6,7 +6,7 @@ import {
   Checkbox,
   Textfield,
 } from "@digdir/designsystemet-react";
-import RoleList from "../Dashboard/components/RoleList";
+import RoleList, { RoleListItem } from "../Dashboard/components/RoleList";
 import { useAppStore } from "../../stores/Appstore";
 import { useRoles } from "../../hooks/hooks";
 import { useState } from "react";
@@ -41,11 +41,20 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
 
   const [searchTerm, setSearchTerm] = useState("");
 
-  const filterRoles = (roles?: string[]) => {
+  const normalizeText = (value: string) =>
+    value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+
+  const filterRoles = (roles?: (string | RoleListItem)[]) => {
     if (!roles || !searchTerm) return roles;
-    return roles.filter((role) =>
-      role.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const term = normalizeText(searchTerm);
+    return roles.filter((role) => {
+      const { name, code } =
+        typeof role === "string" ? { name: role, code: undefined } : role;
+      return (
+        normalizeText(name).includes(term) ||
+        (!!code && normalizeText(code).includes(term))
+      );
+    });
   };
 
   if (roleQuery.isLoading) {
@@ -108,7 +117,12 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
               {(activeFilters.size == 0 ||
                 activeFilters.has(RoleType.AuthorizedResources)) && (
                 <RoleList
-                  roles={filterRoles(roleInfo.authorizedResources)}
+                  roles={filterRoles(
+                    roleInfo.authorizedResourceDetails?.map((r) => ({
+                      name: r.name,
+                      code: r.identifier,
+                    })) ?? roleInfo.authorizedResources
+                  )}
                   type="Enkelrettighet"
                 />
               )}
