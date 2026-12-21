@@ -79,8 +79,9 @@ export const NotificationSendPage = () => {
     const smsPost = useSendTestSms();
     const environment = useAppStore((state) => state.environment);
     const authDetails = useAuthDetails();
-    // SMS is Core.Internal only (the backend returns 403 otherwise)
-    const canSendSms = AuthUtils.hasInternalCoreRoles(authDetails.data);
+    // SMS is Core.Internal only (the backend returns 403 otherwise).
+    // hasRole returns true while the roles are loading, so wait for them before offering SMS
+    const canSendSms = !authDetails.isLoading && AuthUtils.hasInternalCoreRoles(authDetails.data);
 
     const [channel, setChannel] = useState<Channel>(loadStoredChannel);
     // A user without SMS access can still have "sms" stored from an earlier visit

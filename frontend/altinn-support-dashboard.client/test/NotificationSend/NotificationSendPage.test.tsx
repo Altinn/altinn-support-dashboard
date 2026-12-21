@@ -424,6 +424,18 @@ describe("NotificationSendPage", () => {
     });
   });
 
+  it("should not offer SMS while the roles are loading", () => {
+    vi.mocked(useAuthDetails).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    } as unknown as ReturnType<typeof useAuthDetails>);
+    sessionStorage.setItem("notifSendChannel", "sms");
+    render(<NotificationSendPage />);
+
+    expect(screen.queryByRole("radio", { name: "SMS" })).not.toBeInTheDocument();
+    expect(screen.getByText("E-postadresse")).toBeInTheDocument();
+  });
+
   describe("without Core.Internal", () => {
     beforeEach(() => {
       mockRoles(["Dashboard.Core.External"]);
