@@ -12,6 +12,7 @@ import { useRoles } from "../../hooks/hooks";
 import { useState } from "react";
 import RoleType from "../../models/roleType";
 import style from "./styles/RoleTable.module.css";
+import { matchesSearch } from "../../utils/searchUtils";
 
 interface RoleTableProps {
   subject?: string;
@@ -41,19 +42,12 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
 
   const [searchTerm, setSearchTerm] = useState("");
 
-  const normalizeText = (value: string) =>
-    value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
-
   const filterRoles = (roles?: (string | RoleListItem)[]) => {
     if (!roles || !searchTerm) return roles;
-    const term = normalizeText(searchTerm);
     return roles.filter((role) => {
       const { name, code } =
         typeof role === "string" ? { name: role, code: undefined } : role;
-      return (
-        normalizeText(name).includes(term) ||
-        (!!code && normalizeText(code).includes(term))
-      );
+      return matchesSearch(name, searchTerm) || matchesSearch(code, searchTerm);
     });
   };
 
