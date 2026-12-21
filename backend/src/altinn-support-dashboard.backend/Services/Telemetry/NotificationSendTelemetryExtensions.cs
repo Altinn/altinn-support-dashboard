@@ -7,9 +7,9 @@ public static class NotificationSendTelemetryExtensions
 {
     private const string FeatureArea = "notifications";
 
-    // The recipient's email is intentionally not logged.
+    // The recipient (email or phone number) is intentionally not logged.
     // Successful sends can be traced to the recipient via shipmentId.
-    public static void TrackTestEmailSent(this ITelemetryService telemetry, NotificationSendResponse response, string sendersReference, string userId, string environment)
+    public static void TrackTestNotificationSent(this ITelemetryService telemetry, string eventName, NotificationSendResponse response, string sendersReference, string userId, string environment)
     {
         var extra = new Dictionary<string, string>
         {
@@ -27,11 +27,11 @@ public static class NotificationSendTelemetryExtensions
             }
         }
 
-        telemetry.TrackSend(FeatureArea, "testEmail", userId, environment, extra);
+        telemetry.TrackSend(FeatureArea, eventName, userId, environment, extra);
     }
 
     // Failed send log
-    public static void TrackTestEmailFailed(this ITelemetryService telemetry, Exception exception, string sendersReference, string userId, string environment)
+    public static void TrackTestNotificationFailed(this ITelemetryService telemetry, string eventName, Exception exception, string sendersReference, string userId, string environment)
     {
         var extra = new Dictionary<string, string>
         {
@@ -51,6 +51,6 @@ public static class NotificationSendTelemetryExtensions
             extra["outcomeUnknown"] = true.ToString();
         }
 
-        telemetry.TrackSend(FeatureArea, "testEmail", userId, environment, extra);
+        telemetry.TrackSend(FeatureArea, eventName, userId, environment, extra);
     }
 }

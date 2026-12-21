@@ -1,6 +1,7 @@
 import { authorizedPost, getBaseUrl } from "./utils";
 import {
     NotificationSendRequest,
+    NotificationSendSmsRequest,
     NotificationSendResponse
 } from "../models/notificationSendModels";
 
@@ -9,14 +10,20 @@ export type SendTestEmailArgs = {
     request: NotificationSendRequest;
 };
 
-export const sendTestEmail = async ({
-    environment,
-    request
-}: SendTestEmailArgs): Promise<NotificationSendResponse> => {    
+export type SendTestSmsArgs = {
+    environment: string;
+    request: NotificationSendSmsRequest;
+};
+
+const postTestNotification = async (
+    environment: string,
+    channel: "email" | "sms",
+    request: NotificationSendRequest | NotificationSendSmsRequest
+): Promise<NotificationSendResponse> => {
     const res = await authorizedPost(
-        `${getBaseUrl(environment)}/notification-send/email`,
+        `${getBaseUrl(environment)}/notification-send/${channel}`,
         request
-    )
+    );
 
     if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -24,4 +31,10 @@ export const sendTestEmail = async ({
     }
 
     return res.json();
-}
+} 
+
+export const sendTestEmail = ({ environment, request }: SendTestEmailArgs) =>
+        postTestNotification(environment, "email", request);
+
+export const sendTestSms = ({ environment, request }: SendTestSmsArgs) =>
+        postTestNotification(environment, "sms", request);
