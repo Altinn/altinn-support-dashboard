@@ -6,14 +6,14 @@ export interface AuthorizedInstanceDto {
 
 export interface AuthorizedResourceDto {
   identifier: string;
-  name: string;
+  // null when the resource is not found in the resource registry
+  name?: string | null;
 }
 
 export interface RolesAndRights {
   name: string;
   organizationnumber: string;
   authorizedAccessPackages?: string[];
-  authorizedResources?: string[];
   authorizedResourceDetails?: AuthorizedResourceDto[];
   authorizedRoles?: string[];
   authorizedInstances?: AuthorizedInstanceDto[];

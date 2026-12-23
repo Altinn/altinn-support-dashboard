@@ -42,13 +42,15 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
 
   const [searchTerm, setSearchTerm] = useState("");
 
-  const filterRoles = (roles?: (string | RoleListItem)[]) => {
+  const toItems = (names?: string[]): RoleListItem[] | undefined =>
+    names?.map((name) => ({ name }));
+
+  const filterRoles = (roles?: RoleListItem[]) => {
     if (!roles || !searchTerm) return roles;
-    return roles.filter((role) => {
-      const { name, code } =
-        typeof role === "string" ? { name: role, code: undefined } : role;
-      return matchesSearch(name, searchTerm) || matchesSearch(code, searchTerm);
-    });
+    return roles.filter(
+      ({ name, code }) =>
+        matchesSearch(name, searchTerm) || matchesSearch(code, searchTerm)
+    );
   };
 
   if (roleQuery.isLoading) {
@@ -103,7 +105,7 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
               {(activeFilters.size == 0 ||
                 activeFilters.has(RoleType.AuthorizedAccessPackages)) && (
                 <RoleList
-                  roles={filterRoles(roleInfo.authorizedAccessPackages)}
+                  roles={filterRoles(toItems(roleInfo.authorizedAccessPackages))}
                   type="Tilgangspakke"
                 />
               )}
@@ -115,7 +117,7 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
                     roleInfo.authorizedResourceDetails?.map((r) => ({
                       name: r.name,
                       code: r.identifier,
-                    })) ?? roleInfo.authorizedResources
+                    }))
                   )}
                   type="Enkelrettighet"
                 />
@@ -124,7 +126,7 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
               {(activeFilters.size == 0 ||
                 activeFilters.has(RoleType.AuthorizedRoles)) && (
                 <RoleList
-                  roles={filterRoles(roleInfo.authorizedRoles)}
+                  roles={filterRoles(toItems(roleInfo.authorizedRoles))}
                   type="Altinn2 rolle"
                 />
               )}
@@ -133,9 +135,9 @@ const RoleTable: React.FC<RoleTableProps> = ({ subject, reportee }) => {
                 activeFilters.has(RoleType.AuthorizedInstances)) && (
                 <RoleList
                   roles={filterRoles(
-                    roleInfo.authorizedInstances?.map(
-                      (inst) => inst.instanceId ?? ""
-                    )
+                    roleInfo.authorizedInstances?.map((inst) => ({
+                      name: inst.instanceId,
+                    }))
                   )}
                   type="Altinn3 instanse"
                 />

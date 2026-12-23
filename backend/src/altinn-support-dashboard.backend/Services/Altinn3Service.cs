@@ -471,7 +471,9 @@ public class Altinn3Service : IAltinn3Service
                 Name = match.Name,
                 OrganizationNumber = match.OrganizationNumber ?? "",
                 AuthorizedAccessPackages = match.AuthorizedAccessPackages,
-                AuthorizedResources = match.AuthorizedResources,
+                AuthorizedResourceDetails = match.AuthorizedResources?
+                    .Select(id => new AuthorizedResourceDto { Identifier = id })
+                    .ToList(),
                 AuthorizedRoles = match.AuthorizedRoles,
                 AuthorizedInstances = match.AuthorizedInstances,
             }
@@ -494,13 +496,18 @@ public class Altinn3Service : IAltinn3Service
                 catch (Exception e) { _logger.LogError(e, "Failed to convert authorized role codes to display names for environment {Environment}", environment); }
             }
 
-            if (roles.AuthorizedResources != null && roles.AuthorizedResources.Count >= 1)
+            var resources = roles.AuthorizedResourceDetails;
+            if (resources != null && resources.Count >= 1)
             {
                 try
                 {
-                    var resourceDetails = await GetResourceDetailsFromCodes(roles.AuthorizedResources, environment);
-                    roles.AuthorizedResourceDetails = resourceDetails;
-                    roles.AuthorizedResources = resourceDetails.Select(r => r.Name).ToList();
+                    var resourceList = await _resourceRegistryService.GetResourceList(environment);
+                    foreach (var resource in resources)
+                    {
+                        // Left null if not part of the registry, so the frontend can decide how to display it
+                        resource.Name = resourceList
+                            .FirstOrDefault(r => r.Identifier == resource.Identifier)?.Title.FindFirstTitle();
+                    }
                 }
                 catch (Exception e) { _logger.LogError(e, "Failed to convert authorized resource codes to display names for environment {Environment}", environment); }
             }
@@ -562,23 +569,6 @@ public class Altinn3Service : IAltinn3Service
             }
 
             return dto;
-        }).ToList();
-    }
-
-    public async Task<List<string>> GetResourceNamesFromCodes(List<string> resourceCodes, string environmentName)
-    {
-        var details = await GetResourceDetailsFromCodes(resourceCodes, environmentName);
-        return details.Select(r => r.Name).ToList();
-    }
-
-    private async Task<List<AuthorizedResourceDto>> GetResourceDetailsFromCodes(List<string> resourceCodes, string environmentName)
-    {
-        List<ResourceDetailsDto> resourceList = await _resourceRegistryService.GetResourceList(environmentName);
-        return resourceCodes.Select(code => new AuthorizedResourceDto
-        {
-            Identifier = code,
-            //Failsafe if it is not part of the registry
-            Name = resourceList.FirstOrDefault(r => r.Identifier == code)?.Title.FindFirstTitle() ?? code,
         }).ToList();
     }
 
@@ -658,7 +648,7 @@ public class Altinn3Service : IAltinn3Service
             rule.Subject?.Any(subject =>
                 rightsResponse.AuthorizedRoles?.Contains(subject.Value ?? "", StringComparer.OrdinalIgnoreCase) == true ||
                 rightsResponse.AuthorizedAccessPackages?.Contains(subject.Value ?? "", StringComparer.OrdinalIgnoreCase) == true ||
-                rightsResponse.AuthorizedResources?.Contains(subject.Value ?? "", StringComparer.OrdinalIgnoreCase) == true
+                rightsResponse.AuthorizedResourceDetails?.Any(r => string.Equals(r.Identifier, subject.Value ?? "", StringComparison.OrdinalIgnoreCase)) == true
             ) == true
         );
 

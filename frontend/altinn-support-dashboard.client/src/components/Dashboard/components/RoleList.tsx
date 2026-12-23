@@ -1,12 +1,12 @@
 import { Paragraph, Table } from "@digdir/designsystemet-react";
 
 export interface RoleListItem {
-  name: string;
-  code?: string;
+  name?: string | null;
+  code?: string | null;
 }
 
 interface RoleListProps {
-  roles?: (string | RoleListItem)[];
+  roles?: RoleListItem[];
   type: string;
 }
 
@@ -15,15 +15,14 @@ const RoleList: React.FC<RoleListProps> = ({ roles, type }) => {
     <>
       {roles &&
         roles.length > 0 &&
-        roles.map((role, index) => {
-          const { name, code } =
-            typeof role === "string" ? { name: role, code: undefined } : role;
+        roles.map(({ name, code }, index) => {
           return (
             <Table.Row key={index}>
               <Table.Cell>{type}</Table.Cell>
               <Table.Cell>
-                {name}
-                {code && (
+                {/* Fall back to the code when the name is missing */}
+                {name ?? code}
+                {name && code && (
                   <Paragraph
                     data-size="sm"
                     style={{ color: "var(--ds-color-text-subtle)" }}

@@ -262,7 +262,7 @@ public class Altinn3ServiceTests
 
         Assert.NotNull(result);
         Assert.Null(result.AuthorizedAccessPackages);
-        Assert.Null(result.AuthorizedResources);
+        Assert.Null(result.AuthorizedResourceDetails);
         Assert.Null(result.AuthorizedRoles);
     }
 
@@ -595,11 +595,10 @@ public class Altinn3ServiceTests
         var resource = Assert.Single(result.AuthorizedResourceDetails);
         Assert.Equal("ksdigi-svarut-post", resource.Identifier);
         Assert.Equal("Lese post fra SvarUt", resource.Name);
-        Assert.Equal(["Lese post fra SvarUt"], result.AuthorizedResources);
     }
 
     [Fact]
-    public async Task GetRolesAndRightsAltinn3_ResourceDetailsFallsBackToCode_WhenNotInRegistry()
+    public async Task GetRolesAndRightsAltinn3_ResourceNameIsNull_WhenNotInRegistry()
     {
         SetupRolesAndRightsWithResources("unknown-resource");
 
@@ -608,18 +607,20 @@ public class Altinn3ServiceTests
         Assert.NotNull(result.AuthorizedResourceDetails);
         var resource = Assert.Single(result.AuthorizedResourceDetails);
         Assert.Equal("unknown-resource", resource.Identifier);
-        Assert.Equal("unknown-resource", resource.Name);
+        Assert.Null(resource.Name);
     }
 
     [Fact]
-    public async Task GetRolesAndRightsAltinn3_KeepsResourceCodes_WhenConvertNamesIsFalse()
+    public async Task GetRolesAndRightsAltinn3_KeepsResourceIdentifiersWithoutNames_WhenConvertNamesIsFalse()
     {
         SetupRolesAndRightsWithResources("ksdigi-svarut-post");
 
         var result = await _altinnApiService.GetRolesAndRightsAltinn3(CreateRolesRequest(), null, "TT02", convertNames: false);
 
-        Assert.Null(result.AuthorizedResourceDetails);
-        Assert.Equal(["ksdigi-svarut-post"], result.AuthorizedResources);
+        Assert.NotNull(result.AuthorizedResourceDetails);
+        var resource = Assert.Single(result.AuthorizedResourceDetails);
+        Assert.Equal("ksdigi-svarut-post", resource.Identifier);
+        Assert.Null(resource.Name);
     }
 
     // ---- GetOrganizationsByPhoneAltinn3 ----

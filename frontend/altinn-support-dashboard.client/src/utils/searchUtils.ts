@@ -9,5 +9,5 @@ const normalizeForSearch = (value: string) =>
     .replace(/[\s\p{P}\p{S}\p{Cf}]/gu, "")
     .toLocaleLowerCase("nb");
 
-export const matchesSearch = (value: string | undefined, query: string) =>
+export const matchesSearch = (value: string | null | undefined, query: string) =>
   !!value && normalizeForSearch(value).includes(normalizeForSearch(query));
