@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using altinn_support_dashboard.Server.Clients;
 using altinn_support_dashboard.Server.Models;
@@ -35,12 +36,13 @@ public class ResourceRegistryService : IResourceRegistryService
 
     public async Task<List<ResourceSearchResult>> SearchResources(string environmentName, string query)
     {
-        var response = await GetCachedResourceList(environmentName);
+        var allResources = await GetCachedResourceList(environmentName);
+        var matchingResources = allResources.Where(r =>
+            r.Title?.Values.Any(v => ContainsIgnoringTypography(v, query)) == true ||
+            ContainsIgnoringTypography(r.Identifier, query)
+        );
 
-        return response.Where(r =>
-            r.Title?.Values.Any(v => v.Contains(query, StringComparison.OrdinalIgnoreCase)) == true ||
-            r.Identifier?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
-        ).ToList();   
+        return [.. matchingResources];
     }
 
     public async Task<Resource?> GetResourceByIdentifier(string environmentName, string identifier)
@@ -62,6 +64,13 @@ public class ResourceRegistryService : IResourceRegistryService
         }
         return JsonSerializer.Deserialize<List<PolicyRule>>(json);
     }
+
+    // Resource titles contain repeated/no-break spaces, typographic dashes and quotes, and soft hyphens.
+    // IgnoreSymbols skips whitespace and punctuation entirely, so none of these affect the match.
+    // The frontend mirrors this in src/utils/searchUtils.ts (matchesSearch); keep the two in sync.
+    private static bool ContainsIgnoringTypography(string? source, string query) =>
+        source != null && CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+            source, query, CompareOptions.IgnoreCase | CompareOptions.IgnoreSymbols) >= 0;
 
     private async Task<List<ResourceSearchResult>> GetCachedResourceList(string environmentName)
     {

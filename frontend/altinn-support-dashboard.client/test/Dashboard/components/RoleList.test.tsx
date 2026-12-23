@@ -11,12 +11,13 @@ vi.mock("@digdir/designsystemet-react", () => ({
     Row: ({ children }: { children: React.ReactNode }) => <tr>{children}</tr>,
     Cell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
   },
+  Paragraph: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
 }));
 
 
 describe('RoleList', () => {
     it('should render roles with type', () => {
-        const roles = ['Admin', 'User'];
+        const roles = [{ name: 'Admin' }, { name: 'User' }];
         render(<RoleList roles={roles} type="ERole" />);
 
         expect(screen.getByText('Admin')).toBeInTheDocument();
@@ -25,7 +26,7 @@ describe('RoleList', () => {
     });
 
     it('should render single role', () => {
-        const roles = ['Admin'];
+        const roles = [{ name: 'Admin' }];
         render(<RoleList roles={roles} type="ERole" />);
 
         expect(screen.getByText('Admin')).toBeInTheDocument();
@@ -46,10 +47,37 @@ describe('RoleList', () => {
     });
 
     it('should render Table.Row and Table.Cell components', () => {
-        const roles = ['Admin'];
+        const roles = [{ name: 'Admin' }];
         const { container } = render(<RoleList roles={roles} type="ERole" />);
 
         expect(container.querySelector('tr')).toBeInTheDocument();
         expect(container.querySelectorAll('td').length).toBe(2);
+    });
+
+    it('should render the code under the name when a code is given', () => {
+        render(
+            <RoleList
+                roles={[{ name: 'Lese post fra SvarUt', code: 'ksdigi-svarut-post' }]}
+                type="Enkelrettighet"
+            />
+        );
+
+        expect(screen.getByText('Lese post fra SvarUt')).toBeInTheDocument();
+        expect(screen.getByText('ksdigi-svarut-post')).toBeInTheDocument();
+    });
+
+    it('should not render a code line for roles without a code', () => {
+        const { container } = render(<RoleList roles={[{ name: 'Admin' }]} type="ERole" />);
+
+        expect(container.querySelector('p')).not.toBeInTheDocument();
+    });
+
+    it('should show the code once, without a code line, when the name is missing', () => {
+        const { container } = render(
+            <RoleList roles={[{ name: null, code: 'unknown-resource' }]} type="Enkelrettighet" />
+        );
+
+        expect(screen.getAllByText('unknown-resource')).toHaveLength(1);
+        expect(container.querySelector('p')).not.toBeInTheDocument();
     });
 })

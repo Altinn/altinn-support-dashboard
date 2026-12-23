@@ -1,10 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   ERRoles,
   NotificationAdresses,
   PersonalContactAltinn3,
 } from "../models/models";
-import { getFormattedDateTime, fetchUserDetails } from "../utils/utils";
+import {
+  getFormattedDateTime,
+  fetchUserDetails,
+  extractIdFromUrn,
+} from "../utils/utils";
 import {
   useMutation,
   useQuery,
@@ -24,6 +28,7 @@ import {
   fetchOrganizations,
   fetchPersonalContacts,
   fetchResourceByIdentifier,
+  fetchResourceList,
   fetchResourcePolicyRules,
   fetchResources,
   fetchRoleDefinitions,
@@ -274,6 +279,27 @@ export function useResourceSearch(environment: string, query: string) {
     enabled: !!query,
   });
   return { resourceQuery };
+}
+
+export function useResourceNames(environment: string) {
+  const query = useQuery({
+    queryKey: ["resourceList", environment],
+    queryFn: () => fetchResourceList(environment),
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  });
+
+  const names = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of query.data ?? []) {
+      const name = r.title?.nb ?? r.title?.nn ?? r.title?.en;
+      if (name) map.set(r.identifier, name);
+    }
+    return map;
+  }, [query.data]);
+
+  return (resourceId?: string) =>
+    resourceId ? names.get(extractIdFromUrn(resourceId)) : undefined;
 }
 
 export function useResourceWithPolicies(

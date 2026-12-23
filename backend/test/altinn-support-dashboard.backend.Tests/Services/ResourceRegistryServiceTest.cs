@@ -85,6 +85,86 @@ public class ResourceRegistryServiceTest
     }
 
     [Fact]
+    public async Task SearchResources_MatchesTitle_WhenTitleHasDoubleSpaces()
+    {
+        SetupCacheMiss();
+        var json = """
+            [
+                {"identifier": "svv-sn3", "title": {"nb": "Brev fra Statens vegvesen sikkerhetsnivå  3"}},
+                {"identifier": "svv-sn4", "title": {"nb": "Brev fra Statens vegvesen sikkerhetsnivå  4"}}
+            ]
+            """;
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(json);
+
+        var results = await _service.SearchResources("TT02", "sikkerhetsnivå 3");
+
+        var result = Assert.Single(results);
+        Assert.Equal("svv-sn3", result.Identifier);
+    }
+
+    [Fact]
+    public async Task SearchResources_IgnoresExtraWhitespaceInQuery()
+    {
+        SetupCacheMiss();
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(ResourceListJson);
+
+        var results = await _service.SearchResources("TT02", "  Noe   annet ");
+
+        var result = Assert.Single(results);
+        Assert.Equal("app2", result.Identifier);
+    }
+
+    // Titles taken from the prod/tt02 resource registry, containing typographic variations.
+    [Theory]
+    [InlineData("Søknad om leie av luftfartøy – DRY lease", "luftfartøy - DRY")]           // en dash
+    [InlineData("Licence — decision notification", "licence - decision")]                  // em dash
+    [InlineData("Agreement on a four‑year wage subsidy for youth", "four-year")]           // non-breaking hyphen
+    [InlineData("Independent Examiner’s Report", "examiner's report")]                     // right single quotation mark
+    [InlineData("personer med ledelsesansvar («primærinnsidere»)", "(\"primærinnsidere\")")] // angle quotes
+    [InlineData("Serveringsløyve, salgs­løyve og skjenkeløyve", "salgsløyve")]             // soft hyphen
+    [InlineData("Skjema for bestilling av journalinnsyn for NAV", "journalinnsyn for NAV")] // narrow no-break space
+    [InlineData("areálageavahankárttaid ođasmahttin", "rttaid o")]          // no-break space
+    [InlineData("Søknad om tilskot til skred- og flaumsikring", "Søknad om tilskot")]           // plain match still works
+    [InlineData("Årsregnskap", "årsregnskap")]                                            // decomposed å
+    public async Task SearchResources_MatchesTitle_DespiteTypographicVariations(string title, string query)
+    {
+        SetupCacheMiss();
+        var json = JsonSerializer.Serialize(new[] { new { identifier = "res1", title = new { nb = title } } });
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(json);
+
+        var results = await _service.SearchResources("TT02", query);
+
+        var result = Assert.Single(results);
+        Assert.Equal("res1", result.Identifier);
+    }
+
+    [Theory]
+    [InlineData("Årsregnskap", "arsregnskap")]  // å must not match a
+    [InlineData("Søknad", "Soknad")]            // ø must not match o
+    public async Task SearchResources_DoesNotMatch_WhenNorwegianLettersDiffer(string title, string query)
+    {
+        SetupCacheMiss();
+        var json = JsonSerializer.Serialize(new[] { new { identifier = "res1", title = new { nb = title } } });
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(json);
+
+        var results = await _service.SearchResources("TT02", query);
+
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public async Task SearchResources_MatchesIdentifier()
+    {
+        SetupCacheMiss();
+        _mockClient.Setup(c => c.GetResourceList(It.IsAny<string>())).ReturnsAsync(ResourceListJson);
+
+        var results = await _service.SearchResources("TT02", "APP3");
+
+        var result = Assert.Single(results);
+        Assert.Equal("app3", result.Identifier);
+    }
+
+    [Fact]
     public async Task SearchResources_DelegatesToClient()
     {
         SetupCacheMiss();

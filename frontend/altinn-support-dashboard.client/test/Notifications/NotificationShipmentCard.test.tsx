@@ -1,13 +1,20 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NotificationShipmentCard from "../../src/components/Notification/NIN-search/NotificationShipmentCard";
 import {
   NotificationShipmentResponse,
   DeliveryAttempt,
 } from "../../src/models/notificationModels";
+
+const resourceNameMap = new Map<string, string>();
+vi.mock("../../src/hooks/hooks", () => ({
+  useResourceNames: () => (resourceId?: string) =>
+    resourceId ? resourceNameMap.get(resourceId) : undefined,
+}));
 
 const makeShipment = (
   overrides?: Partial<NotificationShipmentResponse>
@@ -38,12 +45,30 @@ const makeAttempt = (
 
 const renderCard = (shipment: NotificationShipmentResponse) =>
   render(
-    <MemoryRouter>
-      <NotificationShipmentCard shipment={shipment} />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <NotificationShipmentCard shipment={shipment} />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
 describe("NotificationShipmentCard", () => {
+  beforeEach(() => resourceNameMap.clear());
+
+  it("should show the resource name as the link and the id next to it", () => {
+    resourceNameMap.set("res-123", "Lese post fra SvarUt");
+    renderCard(makeShipment());
+    expect(
+      screen.getByRole("link", { name: "Lese post fra SvarUt" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("res-123")).toBeInTheDocument();
+  });
+
+  it("should fall back to the resource id when the name is unknown", () => {
+    renderCard(makeShipment());
+    expect(screen.getByRole("link", { name: "res-123" })).toBeInTheDocument();
+  });
+
   it("should render shipment metadata", () => {
     renderCard(makeShipment());
     expect(screen.getByText(/ship-001/)).toBeInTheDocument();

@@ -262,7 +262,7 @@ public class Altinn3ServiceTests
 
         Assert.NotNull(result);
         Assert.Null(result.AuthorizedAccessPackages);
-        Assert.Null(result.AuthorizedResources);
+        Assert.Null(result.AuthorizedResourceDetails);
         Assert.Null(result.AuthorizedRoles);
     }
 
@@ -545,6 +545,82 @@ public class Altinn3ServiceTests
         Assert.NotNull(result);
         Assert.NotNull(result.AuthorizedRoles);
         Assert.Contains("UNKN", result.AuthorizedRoles);
+    }
+
+    private void SetupRolesAndRightsWithResources(params string[] resourceCodes)
+    {
+        var resourcesJson = JsonSerializer.Serialize(resourceCodes);
+        var rolesAndRightsJson = $@"[
+            {{
+                ""organizationNumber"": ""123456789"",
+                ""name"": ""Test AS"",
+                ""authorizedAccessPackages"": [],
+                ""authorizedResources"": {resourcesJson},
+                ""authorizedRoles"": [],
+                ""authorizedInstances"": [],
+                ""subunits"": []
+            }}
+        ]";
+
+        _mockAltinn3Client
+            .Setup(x => x.GetRolesAndRightsAltinn3(It.IsAny<RolesAndRightsRequest>(), null, "TT02"))
+            .ReturnsAsync(rolesAndRightsJson);
+
+        _mockResourceRegistryService
+            .Setup(x => x.GetResourceList("TT02"))
+            .ReturnsAsync(new List<ResourceDetailsDto>
+            {
+                new ResourceDetailsDto
+                {
+                    Identifier = "ksdigi-svarut-post",
+                    Title = new ResourceTitle { NB = "Lese post fra SvarUt" }
+                }
+            });
+    }
+
+    private static RolesAndRightsRequest CreateRolesRequest() => new RolesAndRightsRequest
+    {
+        Value = "01010112345",
+        PartyFilter = new List<PartyFilter> { new PartyFilter { Value = "123456789" } }
+    };
+
+    [Fact]
+    public async Task GetRolesAndRightsAltinn3_SetsResourceDetails_WithCodeAndName()
+    {
+        SetupRolesAndRightsWithResources("ksdigi-svarut-post");
+
+        var result = await _altinnApiService.GetRolesAndRightsAltinn3(CreateRolesRequest(), null, "TT02");
+
+        Assert.NotNull(result.AuthorizedResourceDetails);
+        var resource = Assert.Single(result.AuthorizedResourceDetails);
+        Assert.Equal("ksdigi-svarut-post", resource.Identifier);
+        Assert.Equal("Lese post fra SvarUt", resource.Name);
+    }
+
+    [Fact]
+    public async Task GetRolesAndRightsAltinn3_ResourceNameIsNull_WhenNotInRegistry()
+    {
+        SetupRolesAndRightsWithResources("unknown-resource");
+
+        var result = await _altinnApiService.GetRolesAndRightsAltinn3(CreateRolesRequest(), null, "TT02");
+
+        Assert.NotNull(result.AuthorizedResourceDetails);
+        var resource = Assert.Single(result.AuthorizedResourceDetails);
+        Assert.Equal("unknown-resource", resource.Identifier);
+        Assert.Null(resource.Name);
+    }
+
+    [Fact]
+    public async Task GetRolesAndRightsAltinn3_KeepsResourceIdentifiersWithoutNames_WhenConvertNamesIsFalse()
+    {
+        SetupRolesAndRightsWithResources("ksdigi-svarut-post");
+
+        var result = await _altinnApiService.GetRolesAndRightsAltinn3(CreateRolesRequest(), null, "TT02", convertNames: false);
+
+        Assert.NotNull(result.AuthorizedResourceDetails);
+        var resource = Assert.Single(result.AuthorizedResourceDetails);
+        Assert.Equal("ksdigi-svarut-post", resource.Identifier);
+        Assert.Null(resource.Name);
     }
 
     // ---- GetOrganizationsByPhoneAltinn3 ----
