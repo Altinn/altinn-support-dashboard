@@ -46,8 +46,8 @@
     <PackageReference Include="OpenTelemetry.Api" Version="1.22.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Compliance.Redaction" Version="11.1.0" />
     <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
