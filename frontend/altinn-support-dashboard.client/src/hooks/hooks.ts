@@ -287,6 +287,10 @@ export function useResourceNames(environment: string) {
     queryFn: () => fetchResourceList(environment),
     staleTime: 30 * 60 * 1000,
     retry: false,
+    // Keep the cached list after the last card unmounts, so leaving and
+    // coming back to the page does not trigger a new download (default is 5 min)
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const names = useMemo(() => {
