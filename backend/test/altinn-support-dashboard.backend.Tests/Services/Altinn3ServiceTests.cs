@@ -581,7 +581,7 @@ public class Altinn3ServiceTests
     private static RolesAndRightsRequest CreateRolesRequest() => new RolesAndRightsRequest
     {
         Value = "01010112345",
-        PartyFilter = new List<PartyFilter> { new PartyFilter { Value = "123456789" } }
+        PartyFilter = [new PartyFilter { Value = "123456789" }]
     };
 
     [Fact]
