@@ -99,7 +99,7 @@ namespace AltinnSupportDashboard.Controllers
                 return BadRequest("phonenumber is invalid");
             }
 
-            _telemetryService.TrackPhoneSearch(phonenumber, User.Identity?.Name ?? "unknown", environmentName);
+            _telemetryService.TrackPhoneSearch(phonenumber, User.Identity?.Name ?? "unknown", environmentName, "organizations");
 
             var result = await _altinn3Service.GetOrganizationsByPhoneAltinn3(phonenumber, environmentName);
 
@@ -115,7 +115,7 @@ namespace AltinnSupportDashboard.Controllers
                 return BadRequest("Email is invalid");
             }
 
-            _telemetryService.TrackEmailSearch(email, User.Identity?.Name ?? "unknown", environmentName);
+            _telemetryService.TrackEmailSearch(email, User.Identity?.Name ?? "unknown", environmentName, "organizations");
 
             var result = await _altinn3Service.GetOrganizationsByEmailAltinn3(email, environmentName);
 
@@ -213,7 +213,7 @@ namespace AltinnSupportDashboard.Controllers
             }
 
 
-            _telemetryService.TrackPhoneSearch(phonenumber, User.Identity?.Name ?? "unknown", environmentName);
+            _telemetryService.TrackPhoneSearch(phonenumber, User.Identity?.Name ?? "unknown", environmentName, "users");
 
             var result = await _altinn3Service.GetUserContactInformationByPhoneNumberAltinn3(phonenumber, environmentName);
 
@@ -227,7 +227,7 @@ namespace AltinnSupportDashboard.Controllers
                 return BadRequest("The email is not valid.");
             }
 
-            _telemetryService.TrackEmailSearch(email, User.Identity?.Name ?? "unknown", environmentName);
+            _telemetryService.TrackEmailSearch(email, User.Identity?.Name ?? "unknown", environmentName, "users");
 
             var result = await _altinn3Service.GetUserContactInformationByEmailAltinn3(email, environmentName);
 
