@@ -74,7 +74,13 @@ namespace AltinnSupportDashboard
                     }
                     else
                     {
-                        services.AddApplicationInsightsTelemetry();
+                        // Required: without this, customEvents (TrackEvent) are dropped with
+                        // OpenTelemetry 1.20+ or .NET 11. AI 3.x only exports logs tied to traces
+                        // it considers sampled, and our request traces are treated as unsampled
+                        services.AddApplicationInsightsTelemetry(options =>
+                        {
+                            options.EnableTraceBasedLogsSampler = false;
+                        });
                         services.AddSingleton<ITelemetryService, TelemetryService>();
                     }
 

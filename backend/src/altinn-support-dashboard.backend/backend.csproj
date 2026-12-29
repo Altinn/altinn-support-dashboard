@@ -41,8 +41,8 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="3.2.0" />
-    <!-- Application Insights 3.2.0 loses customEvents with OpenTelemetry 1.20+.
-           Keep these on 1.19.x until a newer Application Insights version supports it. -->
+    <!-- customEvents are lost with OpenTelemetry 1.20+ or .NET 11 unless
+            EnableTraceBasedLogsSampler = false is set in Program.cs. -->
     <PackageReference Include="OpenTelemetry.Api" Version="1.22.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
