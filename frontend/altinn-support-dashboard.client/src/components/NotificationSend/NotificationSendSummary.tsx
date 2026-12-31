@@ -1,12 +1,15 @@
 import { Alert, Heading, Paragraph } from "@digdir/designsystemet-react";
 import { NotificationSendResponse } from "../../models/notificationSendModels"
+import { EntityLink } from "../EntityLink";
 
 type NotificationSendSummaryProps = {
-    response: NotificationSendResponse
+    response: NotificationSendResponse;
+    successTitle?: string;
 };
 
 const NotificationSendSummary: React.FC<NotificationSendSummaryProps> = ({
-    response
+    response,
+    successTitle = "E-post bestilt",
 }) => {
     const { result, problem } = response;
 
@@ -14,7 +17,7 @@ const NotificationSendSummary: React.FC<NotificationSendSummaryProps> = ({
         return(
             <Alert data-color="success">
                 <Heading level={2} data-size="xs">
-                    E-post bestilt
+                    {successTitle}
                 </Heading>
                 <Paragraph>
                     Ordre-ID: <code>{result.notificationOrderId}</code>
@@ -22,7 +25,13 @@ const NotificationSendSummary: React.FC<NotificationSendSummaryProps> = ({
                 {result.notification && (
                     <>
                         <Paragraph>
-                            Shipment-ID: <code>{result.notification.shipmentId}</code>
+                            Shipment-ID:{" "}
+                            <EntityLink
+                                to="/notification"
+                                state={{ shipmentId: result.notification.shipmentId }}
+                            >
+                                <code>{result.notification.shipmentId}</code>
+                            </EntityLink>
                         </Paragraph>
                         {result.notification.sendersReference && (
                             <Paragraph>

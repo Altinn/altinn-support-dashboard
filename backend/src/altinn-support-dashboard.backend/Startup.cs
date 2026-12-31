@@ -84,12 +84,12 @@ namespace AltinnSupportDashboard
                 // Same { message } shape as the exception handler, so the frontend shows it in the toast
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    var message = "Too many test emails sent. Try again later.";
+                    var message = "Too many test messages sent. Try again later.";
                     if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                     {
                         var seconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
                         context.HttpContext.Response.Headers.RetryAfter = seconds.ToString();
-                        message = $"Too many test emails sent. Try again in {seconds} seconds.";
+                        message = $"Too many test messages sent. Try again in {seconds} seconds.";
                     }
 
                     await context.HttpContext.Response.WriteAsJsonAsync(new { message }, cancellationToken);

@@ -6,25 +6,30 @@ public class MockNotificationSendClient(NotificationSendClient inner) : INotific
 {
     private static readonly JsonSerializerOptions _json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public Task<NotificationSendResponse> SendInstantEmail(InstantEmailOrderRequest order, string environmentName)
-    {
-        if (!MockUtils.IsMock(environmentName))
-        {
-            return inner.SendInstantEmail(order, environmentName);
-        }
+    public Task<NotificationSendResponse> SendInstantEmail(InstantEmailOrderRequest order, string environmentName) =>
+        MockUtils.IsMock(environmentName)
+            ? Task.FromResult(FakeSuccess(order, order.SendersReference))
+            : inner.SendInstantEmail(order, environmentName);
 
-        // Fake success: nothing is sent in mock mode
-        var result = new InstantEmailOrderResult
+    public Task<NotificationSendResponse> SendInstantSms(InstantSmsOrderRequest order, string environmentName) =>
+        MockUtils.IsMock(environmentName)
+            ? Task.FromResult(FakeSuccess(order, order.SendersReference))
+            : inner.SendInstantSms(order, environmentName);
+
+    // Fake success: nothing is sent in mock mode
+    private static NotificationSendResponse FakeSuccess<TOrder>(TOrder order, string sendersReference)
+    {
+        var result = new InstantOrderResult
         {
             NotificationOrderId = Guid.NewGuid(),
             Notification = new InstantNotificationShipment
             {
                 ShipmentId = Guid.NewGuid(),
-                SendersReference = order.SendersReference
+                SendersReference = sendersReference
             }
         };
 
-        return Task.FromResult(new NotificationSendResponse
+        return new NotificationSendResponse
         {
             StatusCode = HttpStatusCode.Created,
             ResponseBody = JsonSerializer.Serialize(result, _json),
@@ -32,6 +37,6 @@ public class MockNotificationSendClient(NotificationSendClient inner) : INotific
             RequestHeader = "Content-Type: application/json",
             RequestBody = JsonSerializer.Serialize(order, _json),
             Result = result
-        });
+        };
     }
 }

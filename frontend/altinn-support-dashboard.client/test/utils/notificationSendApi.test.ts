@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendTestEmail } from "../../src/utils/notificationSendApi";
+import { sendTestEmail, sendTestSms } from "../../src/utils/notificationSendApi";
 
 describe("notificationSendApi", () => {
   beforeEach(() => {
@@ -87,6 +87,59 @@ describe("notificationSendApi", () => {
       await expect(
         sendTestEmail({ environment: "TT02", request })
       ).rejects.toThrow("Request failed (502)");
+    });
+  });
+
+  describe("sendTestSms", () => {
+    const smsRequest = { phoneNumber: "99999999" };
+
+    it("should POST to the SMS URL and return JSON", async () => {
+      const mockResponse = {
+        statusCode: 201,
+        result: { notificationOrderId: "abc" },
+      };
+      vi.mocked(fetch).mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue(mockResponse),
+      } as unknown as Response);
+
+      const result = await sendTestSms({ environment: "TT02", request: smsRequest });
+
+      expect(result).toEqual(mockResponse);
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/TT02/notification-send/sms",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify(smsRequest),
+        })
+      );
+    });
+
+    it("should map PROD to the Production route", async () => {
+      vi.mocked(fetch).mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({}),
+      } as unknown as Response);
+
+      await sendTestSms({ environment: "PROD", request: smsRequest });
+
+      expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
+        "/api/Production/notification-send/sms"
+      );
+    });
+
+    it("should throw error with message from response body", async () => {
+      vi.mocked(fetch).mockResolvedValue({
+        ok: false,
+        status: 504,
+        json: vi.fn().mockResolvedValue({
+          message: "Vi fikk ikke bekreftet at SMS-en ble sendt. Det er trygt å prøve igjen.",
+        }),
+      } as unknown as Response);
+
+      await expect(
+        sendTestSms({ environment: "TT02", request: smsRequest })
+      ).rejects.toThrow("SMS-en ble sendt");
     });
   });
 });
